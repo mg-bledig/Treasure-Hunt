@@ -2400,6 +2400,10 @@ Label_02E2:
             End If
             Dim num2 As Integer
             Me.IsDoingGMissile = False
+            If Me.Grid(Me.GX, Me.GY) = Me.short_1 Then
+                ' The moving missile is drawn over the terrain in Grid only.
+                Me.Grid(Me.GX, Me.GY) = Me.BGrid(Me.GX, Me.GY)
+            End If
             If (Me.BGrid(Me.GX, Me.GY) = Me.Water) Then
                 num2 = 0
                 DXSound.smethod_1(Me.JumpInWaterSound, True, False, whereToPlayX, whereToPlayY, num2)
@@ -2548,7 +2552,8 @@ Label_02E2:
                     DXSound.Radio(dVolume, waitTillDone)
                     THConstVars.CannotDoKeydown = False
                 End If
-                If (((((Me.Grid(Me.GX, Me.GY) <> Me.RMissile) And (Me.Grid(Me.GX, Me.GY) <> Me.PassageMarker)) And (Me.Grid(Me.GX, Me.GY) <> Me.ClosedDoor)) And (Me.Grid(Me.GX, Me.GY) <> Me.OpenDoor)) And (Me.Grid(Me.GX, Me.GY) <> Me.Wall)) Then
+                ' A direct hit on a mine guard still clears that tile.
+                If Me.Grid(Me.GX, Me.GY) = Me.MineGuard Then
                     num3 = 0
                     Me.AllThingReplace(Me.GX, Me.GY, num3)
                 End If
