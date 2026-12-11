@@ -148,7 +148,17 @@ You are also armed with a sword. This sword may be used in battle. The sword is 
 The laser gun is a weapon you must find and pick up. (Read the storyline for clues on the location of this weapon.) The laser almost always kills its target and it is strongly recommended to face Brutus with this weapon. 
 
 *2.3.5: Remote Controled Missile Launcher
-This weapon is a complex tool: out of the launcher is ejected a missile that is remotely controled. You must guide this missile to its target. While you are guiding a remote missile, the UDRL keys do not have their original functionality. The Uparow key increases the missile's speed, while the Downarrow decreases its speed. The Left and Rightarrow keys are used to turn the missile. When you turn the missile, the new direction in which the missile is headed will be announced. Every missile starts off going north. Every beep from the remote indicates the missile has moved one latitude or longitude, whichever is appropriate. Once the missile has been launched, there is no way to stop it unless it contacts another object whereupon it will explode, or is blown up by other means which you will discover throughout your mission. There will be times when you cannot hear the missile at all, because it is too far away. It is thus required in this situation to rely solely on your Audient and the beep from the remote.
+This weapon is a complex tool: out of the launcher is ejected a missile that is remotely controled. You must guide this missile to its target. While you are guiding a remote missile, the UDRL keys do not have their original functionality. The Left and Rightarrow keys are used to turn the missile. When you turn the missile, the new direction in which the missile is headed will be announced. Every missile starts off going north. Once the missile has been launched, there is no way to stop it unless it contacts another object whereupon it will explode, or is blown up by other means which you will discover throughout your mission. There will be times when you cannot hear the missile at all, because it is too far away. It is thus required in this situation to rely solely on your Audient and the beep from the remote.
+
+The remote-controlled missile has an adjustable movement delay ranging from 0 to 10. Each missile is launched with a default delay of 6.
+
+The Up Arrow increases the delay, causing the missile to travel more slowly. The Down Arrow decreases the delay, causing the missile to travel faster.
+
+The number announced represents the approximate number of seconds between each square of missile movement.
+
+A setting of 1 allows the missile to travel approximately one square per second. A setting of 0 allows the missile to travel at its maximum speed and does not stop the missile.
+
+Each beep from the remote indicates that the missile has moved one square.
 
 When a remote controled missile is in action, in addition to the regular UDRL keys having different functions, Shift+UDRL also has a different function. It still, however, allows one to look ahead, but it is now in view of the missile, not the player. Also, the T key gives direction information in terms of the launched missile, not the player.
 
