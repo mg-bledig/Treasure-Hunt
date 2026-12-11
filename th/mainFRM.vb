@@ -12,6 +12,7 @@ Imports System.Net
 Imports System.Security.Authentication
 Imports System.Text
 Imports System.Globalization
+Imports System.IO
 Imports System.Collections.Generic
 Imports BPCSharedComponent.Input
 Imports SharpDX.DirectInput
@@ -1568,259 +1569,544 @@ Label_02E2:
             End If
         End Sub
 
-        Private Sub file_load_click()
+        Private Function file_load_click() As Boolean
+            Dim wasRunning As Boolean = Timer1.Enabled
+            disableGameLoop()
             Try
-                disableGameLoop()
-                System.Diagnostics.Debug.WriteLine("Entered load")
-                Dim num20 As Integer
-                Dim flag As Boolean
-                Dim flag2 As Boolean
-                Dim flag3 As Boolean
-                Dim num2 As Integer
-                Dim num3 As Integer
-                Dim str As String
-                Dim flag4 As Boolean
-                Dim num As Integer = 2
-                Me.FileName = ""
-                If (Not Me.IsFull Or Me.IsFightingLast) Then
-                    flag = True
-                    flag2 = False
-                    flag3 = False
-                    num2 = 0
-                    num3 = 0
-                    str = ""
-                    flag4 = False
-                    DXSound.PlaySound(Me.AccessDeniedSound, flag, flag2, flag3, num2, num3, str, flag4)
-                Else
-                    Me.NNumber.Stop()
-                    flag4 = False
-                    ' NStop = False
-                    Me.NLS((DXSound.string_0 & "\nloadgame1.wav"), flag4)
-                    System.Diagnostics.Debug.WriteLine("in load Passed nls")
-                    Me.FileName = InputBox("Slot (1-3):", "Load Game", "", -1, -1)
-                    System.Diagnostics.Debug.WriteLine("load: inputbox returned" & Me.FileName)
-                    If (Me.FileName <> "") Then
-                        If ((Conversion.Val(Me.FileName) > 0) And (Conversion.Val(Me.FileName) < 4)) Then
-                            Dim num5 As Integer
-                            Dim num7 As Integer
-                            FileSystem.FileOpen(1, (Addendums.FilePath & "\thsave" & Me.FileName & ".ths"), OpenMode.Input, OpenAccess.Default, OpenShare.Default, -1)
-                            Me.NNumber.Stop()
-                            flag4 = True
-                            flag3 = True
-                            flag2 = False
-                            num3 = 0
-                            num2 = 0
-                            str = ""
-                            flag = False
-                            DXSound.PlaySound(Me.ClickSound, flag4, flag3, flag2, num3, num2, str, flag)
-                            THConstVars.CannotDoKeydown = True
-                            flag4 = True
-                            flag3 = False
-                            flag2 = False
-                            num3 = 0
-                            num2 = 0
-                            str = ""
-                            flag = False
-                            DXSound.PlaySound(Me.directSoundSecondaryBuffer8_0, flag4, flag3, flag2, num3, num2, str, flag)
-                            Do While (Me.directSoundSecondaryBuffer8_0.GetStatus = CONST_DSBSTATUSFLAGS.DSBSTATUS_PLAYING)
-                            Loop
-                            FileSystem.Input(1, Me.IsFirstTimeLoading)
-                            Dim x As Integer = Me.x
-                            num5 = 1
-                            Do While (num5 <= x)
-                                Dim y As Integer = Me.y
-                                num7 = 1
-                                Do While (num7 <= y)
-                                    FileSystem.Input(1, Me.CGrid(num5, num7))
-                                    Application.DoEvents()
-                                    num7 = ((num7 + 1))
-                                Loop
-                                num5 = ((num5 + 1))
-                            Loop
-                            FileSystem.Input(1, Me.IsControling)
-                            FileSystem.Input(1, Me.SControl)
-                            FileSystem.Input(1, Me.WControl)
-                            FileSystem.Input(1, Me.AControl)
-                            FileSystem.Input(1, Me.UnlimitedHealth)
-                            FileSystem.Input(1, Me.UnlimitedBullets)
-                            FileSystem.Input(1, Me.h)
-                            FileSystem.Input(1, Me.x)
-                            FileSystem.Input(1, Me.y)
-                            FileSystem.Input(1, Me.Swrd)
-                            FileSystem.Input(1, Me.Bullets)
-                            FileSystem.Input(1, Me.Accuracy)
-                            FileSystem.Input(1, Me.WinX)
-                            FileSystem.Input(1, Me.WinY)
-                            FileSystem.Input(1, Me.px)
-                            FileSystem.Input(1, Me.py)
-                            FileSystem.Input(1, Me.ch)
-                            FileSystem.Input(1, Me.HasKey)
-                            FileSystem.Input(1, Me.WorkedPanel)
-                            FileSystem.Input(1, Me.Points)
-                            FileSystem.Input(1, Me.bombs)
-                            FileSystem.Input(1, Me.KeyX)
-                            FileSystem.Input(1, Me.KeyY)
-                            FileSystem.Input(1, Me.PanelX)
-                            FileSystem.Input(1, Me.PanelY)
-                            FileSystem.Input(1, Me.IsFightingLast)
-                            FileSystem.Input(1, Me.HasKilledBrutus)
-                            FileSystem.Input(1, Me.WH)
-                            FileSystem.Input(1, Me.MineX)
-                            FileSystem.Input(1, Me.MineY)
-                            FileSystem.Input(1, Me.BlewUpMineControl)
-                            FileSystem.Input(1, Me.ALaser)
-                            FileSystem.Input(1, Me.short_2)
-                            FileSystem.Input(1, Me.short_3)
-                            FileSystem.Input(1, Me.IsDoingGMissile)
-                            FileSystem.Input(1, Me.GSpeed)
-                            FileSystem.Input(1, Me.GFront)
-                            FileSystem.Input(1, Me.IsInWater)
-                            FileSystem.Input(1, Me.WDepth)
-                            FileSystem.Input(1, Me.SubPX)
-                            FileSystem.Input(1, Me.SubPY)
-                            FileSystem.Input(1, Me.DoingReflector)
-                            FileSystem.Input(1, Me.GX)
-                            FileSystem.Input(1, Me.GY)
-                            FileSystem.Input(1, Me.RCount)
-                            FileSystem.Input(1, Me.IsWaitingForMachine)
-                            FileSystem.Input(1, Me.CMachine)
-                            FileSystem.Input(1, Me.HasShutDownCard)
-                            FileSystem.Input(1, Me.DisableTeleports)
-                            FileSystem.Input(1, Me.NumAlert)
-                            FileSystem.Input(1, Me.ChallNum)
-                            FileSystem.Input(1, Me.ChallAmount)
-                            FileSystem.Input(1, Me.WPos)
-                            FileSystem.Input(1, Me.HasTurnedOffMachine)
-                            FileSystem.Input(1, Me.HasBlownUpMachine)
-                            FileSystem.Input(1, Me.MachineX)
-                            FileSystem.Input(1, Me.MachineY)
-                            FileSystem.Input(1, Me.ExitX)
-                            FileSystem.Input(1, Me.ExitY)
-                            FileSystem.Input(1, Me.EBomb)
-                            FileSystem.Input(1, Me.IsEscapingFromBomb)
-                            FileSystem.Input(1, Me.HasMainKey)
-                            FileSystem.Input(1, Me.HasKilledMouse)
-                            FileSystem.Input(1, Me.HasKilledBrutus2)
-                            FileSystem.Input(1, Me.SGen)
-                            FileSystem.Input(1, THConstVars.Difficulty)
-                            Dim num8 As Integer = (Information.UBound(Me.Weapons, 1))
-                            num5 = 0
-                            Do While (num5 <= num8)
-                                FileSystem.Input(1, Me.Weapons(num5))
-                                num5 = ((num5 + 1))
-                            Loop
-                            Me.challs = New chall((Me.ChallAmount + 1) - 1) {}
-                            Dim challAmount As Integer = Me.ChallAmount
-                            num5 = 1
-                            Do While (num5 <= challAmount)
-                                Dim num10 As Integer
-                                Dim flag5 As Boolean
-                                Dim num11 As Integer
-                                Dim num12 As Integer
-                                Dim num13 As Integer
-                                Dim num14 As Integer
-                                Dim flag6 As Boolean
-                                Dim flag7 As Boolean
-                                Dim flag8 As Boolean
-                                Dim flag9 As Boolean
-                                Dim flag10 As Boolean
-                                Dim flag11 As Boolean
-                                Dim flag12 As Boolean
-                                Me.challs(num5) = New chall
-                                FileSystem.Input(1, num10)
-                                FileSystem.Input(1, flag5)
-                                FileSystem.Input(1, num11)
-                                FileSystem.Input(1, num12)
-                                FileSystem.Input(1, num13)
-                                FileSystem.Input(1, num14)
-                                FileSystem.Input(1, flag6)
-                                FileSystem.Input(1, flag7)
-                                FileSystem.Input(1, flag8)
-                                FileSystem.Input(1, flag9)
-                                FileSystem.Input(1, flag10)
-                                FileSystem.Input(1, flag11)
-                                FileSystem.Input(1, flag12)
-                                Me.challs(num5).init(num11, num12, num5, num10, num13, num14, flag6)
-                                Me.challs(num5).IsFighting = flag5
-                                Me.challs(num5).HasKey = flag8
-                                Me.challs(num5).HasFoundOnce = flag9
-                                Me.challs(num5).IsBeingControled = flag10
-                                Me.challs(num5).IsPoisoned = flag11
-                                Me.challs(num5).NumOfNeedles = (-(flag12 > False))
-                                If flag7 Then
-                                    Me.challs(num5).TurnIntoMaster()
-                                    Me.challs(num5).A = num10
-                                End If
-                                Application.DoEvents()
-                                num5 = ((num5 + 1))
-                            Loop
-                            Dim num15 As Integer = Me.x
-                            num5 = 1
-                            Do While (num5 <= num15)
-                                Dim y As Integer = Me.y
-                                num7 = 1
-                                Do While (num7 <= y)
-                                    FileSystem.Input(1, Me.Grid(num5, num7))
-                                    Application.DoEvents()
-                                    num7 = ((num7 + 1))
-                                Loop
-                                num5 = ((num5 + 1))
-                            Loop
-                            Dim num17 As Integer = Me.x
-                            num5 = 1
-                            Do While (num5 <= num17)
-                                Dim y As Integer = Me.y
-                                num7 = 1
-                                Do While (num7 <= y)
-                                    Me.BGrid(num5, num7) = Me.Grid(num5, num7)
-                                    num7 = ((num7 + 1))
-                                Loop
-                                num5 = ((num5 + 1))
-                            Loop
-                            FileSystem.Reset()
+                If Not Me.IsFull OrElse Me.IsFightingLast Then
+                    DXSound.PlaySound(Me.AccessDeniedSound, True, False)
+                    Return False
+                End If
 
-                            If Me.HasKilledBrutus Then
-                                flag4 = False
-                                Me.DoIfDemo(flag4)
-                            End If
-                            If (Me.IsWaitingForMachine Or Me.HasTurnedOffMachine) Then
-                                Me.BigBlastSound = DXSound.LoadSound((DXSound.SoundPath & "\bigblast.wav"))
-                            End If
-                            Me.StopTimer()
-                            Me.ClickSound.Stop()
-                            flag4 = True
-                            flag3 = False
-                            flag2 = False
-                            num3 = 0
-                            num2 = 0
-                            str = ""
-                            flag = False
-                            DXSound.PlaySound(Me.NLoadSuccessfulSound, flag4, flag3, flag2, num3, num2, str, flag)
-                            Do While (Me.NLoadSuccessfulSound.GetStatus = CONST_DSBSTATUSFLAGS.DSBSTATUS_PLAYING)
-                                Application.DoEvents()
-                            Loop
-                            Me.StartMusic()
-                            Me.UnmuteSounds()
-                            THConstVars.CannotDoKeydown = False
-                            Me.Determine()
-                        Else
-                            Me.NStop = False
-                            Me.NNumber.Stop()
-                            flag4 = True
-                            Me.NLS((DXSound.string_0 & "\nnotslot.wav"), flag4)
-                            Me.FileName = ""
-                        End If
-                    Else
-                        Me.NNumber.Stop()
+                Dim slot As String = PromptForLoadSlot()
+                If slot = "" Then Return False
+
+                Dim saved As SavedGame
+                Try
+                    Dim slotNumber As Double = Conversion.Val(slot)
+                    ' Preserve legacy slot spellings such as " 2", within the save directory.
+                    If slot.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 OrElse
+                        slotNumber <= 0 OrElse slotNumber >= 4 Then
+                        Throw New InvalidDataException("Enter a save slot from 1 to 3.")
                     End If
-                End If
+
+                    Dim savePath As String = Path.Combine(Addendums.FilePath, "thsave" & slot & ".ths")
+                    saved = ReadSavedGame(savePath)
+                    PrepareSavedGame(saved)
+                Catch ex As FileNotFoundException
+                    ShowLoadFailure("There is no saved game in that slot.")
+                    Return False
+                Catch ex As InvalidDataException
+                    ShowLoadFailure(ex.Message)
+                    Return False
+                Catch ex As IOException
+                    ShowLoadFailure("The save file could not be read.")
+                    Return False
+                Catch ex As UnauthorizedAccessException
+                    ShowLoadFailure("Access to the save file was denied.")
+                    Return False
+                Catch ex As System.Security.SecurityException
+                    ShowLoadFailure("Access to the save file was denied.")
+                    Return False
+                Catch ex As COMException
+                    ShowLoadFailure("The saved game's audio could not be prepared.")
+                    Return False
+                Catch ex As ArgumentException
+                    ShowLoadFailure("Enter a save slot from 1 to 3.")
+                    Return False
+                Catch ex As OverflowException
+                    ShowLoadFailure("The save contains a number outside the supported range.")
+                    Return False
+                End Try
+
+                InstallSavedGame(saved)
+                Me.NNumber.Stop()
+                DXSound.PlaySound(Me.ClickSound, True, True)
+                THConstVars.CannotDoKeydown = True
+                DXSound.PlaySound(Me.directSoundSecondaryBuffer8_0, True, False)
+                Do While Me.directSoundSecondaryBuffer8_0.GetStatus = CONST_DSBSTATUSFLAGS.DSBSTATUS_PLAYING
+                Loop
+                If Me.HasKilledBrutus Then Me.DoIfDemo(False)
+                Me.StopTimer()
+                Me.ClickSound.Stop()
+                DXSound.PlaySound(Me.NLoadSuccessfulSound, True, False)
+                Do While Me.NLoadSuccessfulSound.GetStatus = CONST_DSBSTATUSFLAGS.DSBSTATUS_PLAYING
+                    Application.DoEvents()
+                Loop
+                Me.StartMusic()
+                Me.UnmuteSounds()
+                THConstVars.CannotDoKeydown = False
+                Me.Determine()
+                Return True
             Finally
-                FileSystem.Reset()
-                If Not IsInMenu Then ' The menu will re-enable it's own game loop
-                    enableGameLoop()
-                End If
+                Timer1.Enabled = wasRunning
             End Try
+        End Function
+
+        Private Function PromptForLoadSlot() As String
+            Using buffers As New DXSound.LoadSoundBuffers
+                Dim cue As DirectSoundSecondaryBuffer8 = Nothing
+                Try
+                    cue = buffers.Create(DXSound.string_0 & "\nloadgame1.wav", CONST_DSBCAPSFLAGS.DSBCAPS_CTRLFREQUENCY)
+                    cue.SetFrequency(Me.CurrentFreq)
+                    DXSound.PlaySound(cue, True, False)
+                Catch ex As COMException
+                    Debug.WriteLine(ex)
+                End Try
+
+                Try
+                    Return InputBox("Slot (1-3):", "Load Game", "", -1, -1)
+                Finally
+                    If cue IsNot Nothing Then
+                        Try
+                            cue.Stop()
+                        Catch ex As COMException
+                            Debug.WriteLine(ex)
+                        End Try
+                    End If
+                End Try
+            End Using
+        End Function
+
+        Private Sub ShowLoadFailure(message As String)
+            MessageBox.Show(Me, message, "Load Game", MessageBoxButtons.OK, MessageBoxIcon.Warning)
         End Sub
+
+        Private Function ReadSavedGame(savePath As String) As SavedGame
+            ' Preserve the padding cells, which are outside the serialized map.
+            Dim saved As New SavedGame With {
+                .Visited = DirectCast(Me.CGrid.Clone(), Single(,)),
+                .Terrain = DirectCast(Me.BGrid.Clone(), Integer(,)),
+                .VisibleGrid = DirectCast(Me.Grid.Clone(), Integer(,))
+            }
+            Using input As New StreamReader(savePath, Encoding.Default)
+                Dim reader As New LegacySaveReader(input)
+                saved.IsFirstTimeLoading = reader.ReadBoolean()
+
+                ' The visit map precedes the dimension fields in the legacy format.
+                For column As Integer = 1 To MapWidth
+                    For row As Integer = 1 To MapHeight
+                        saved.Visited(column, row) = reader.ReadSingle()
+                    Next
+                Next
+
+                saved.IsControling = reader.ReadBoolean()
+                saved.SControl = reader.ReadInteger()
+                saved.WControl = reader.ReadLong()
+                saved.AControl = reader.ReadInteger()
+                saved.UnlimitedHealth = reader.ReadBoolean()
+                saved.UnlimitedBullets = reader.ReadBoolean()
+                saved.h = reader.ReadInteger()
+                saved.x = reader.ReadInteger()
+                saved.y = reader.ReadInteger()
+                If saved.x <> MapWidth OrElse saved.y <> MapHeight Then
+                    Throw New InvalidDataException("The map dimensions do not match this version of Treasure Hunt.")
+                End If
+                saved.Swrd = reader.ReadInteger()
+                saved.Bullets = reader.ReadInteger()
+                saved.Accuracy = reader.ReadInteger()
+                saved.WinX = reader.ReadInteger()
+                saved.WinY = reader.ReadInteger()
+                saved.px = reader.ReadInteger()
+                saved.py = reader.ReadInteger()
+                saved.ch = reader.ReadInteger()
+                saved.HasKey = reader.ReadBoolean()
+                saved.WorkedPanel = reader.ReadBoolean()
+                saved.Points = reader.ReadInteger()
+                saved.bombs = reader.ReadInteger()
+                saved.KeyX = reader.ReadInteger()
+                saved.KeyY = reader.ReadInteger()
+                saved.PanelX = reader.ReadInteger()
+                saved.PanelY = reader.ReadInteger()
+                saved.IsFightingLast = reader.ReadBoolean()
+                saved.HasKilledBrutus = reader.ReadBoolean()
+                saved.WH = reader.ReadInteger()
+                saved.MineX = reader.ReadInteger()
+                saved.MineY = reader.ReadInteger()
+                saved.BlewUpMineControl = reader.ReadBoolean()
+                saved.ALaser = reader.ReadInteger()
+                saved.short_2 = reader.ReadInteger()
+                saved.short_3 = reader.ReadInteger()
+                saved.IsDoingGMissile = reader.ReadBoolean()
+                saved.GSpeed = reader.ReadInteger()
+                saved.GFront = reader.ReadInteger()
+                saved.IsInWater = reader.ReadBoolean()
+                saved.WDepth = reader.ReadInteger()
+                saved.SubPX = reader.ReadInteger()
+                saved.SubPY = reader.ReadInteger()
+                saved.DoingReflector = reader.ReadBoolean()
+                saved.GX = reader.ReadInteger()
+                saved.GY = reader.ReadInteger()
+                saved.RCount = reader.ReadInteger()
+                saved.IsWaitingForMachine = reader.ReadBoolean()
+                saved.CMachine = reader.ReadInteger()
+                saved.HasShutDownCard = reader.ReadBoolean()
+                saved.DisableTeleports = reader.ReadBoolean()
+                saved.NumAlert = reader.ReadInteger()
+                saved.ChallNum = reader.ReadInteger()
+                saved.ChallAmount = reader.ReadInteger()
+                saved.WPos = reader.ReadInteger()
+                saved.HasTurnedOffMachine = reader.ReadBoolean()
+                saved.HasBlownUpMachine = reader.ReadBoolean()
+                saved.MachineX = reader.ReadInteger()
+                saved.MachineY = reader.ReadInteger()
+                saved.ExitX = reader.ReadInteger()
+                saved.ExitY = reader.ReadInteger()
+                saved.EBomb = reader.ReadInteger()
+                saved.IsEscapingFromBomb = reader.ReadBoolean()
+                saved.HasMainKey = reader.ReadBoolean()
+                saved.HasKilledMouse = reader.ReadBoolean()
+                saved.HasKilledBrutus2 = reader.ReadBoolean()
+                saved.SGen = reader.ReadInteger()
+                saved.Difficulty = reader.ReadSingle()
+
+                ValidateSavedGame(saved)
+                For index As Integer = 0 To saved.Weapons.Length - 1
+                    Dim weapon As String = reader.ReadWeapon()
+                    If weapon <> "" AndAlso Not Me.fireRates.ContainsKey(Strings.LCase(weapon)) Then
+                        Throw New InvalidDataException("The save contains an unknown weapon.")
+                    End If
+                    saved.Weapons(index) = weapon
+                Next
+                If saved.Weapons(saved.WPos) = "" Then
+                    Throw New InvalidDataException("The save selects an empty weapon slot.")
+                End If
+
+                ReDim saved.Guards(saved.ChallAmount)
+                For index As Integer = 1 To saved.ChallAmount
+                    Dim health As Integer = reader.ReadInteger()
+                    Dim fighting As Boolean = reader.ReadBoolean()
+                    Dim guardX As Integer = reader.ReadInteger()
+                    Dim guardY As Integer = reader.ReadInteger()
+                    Dim moveDelay As Integer = reader.ReadInteger()
+                    Dim hitDelay As Integer = reader.ReadInteger()
+                    Dim dead As Boolean = reader.ReadBoolean()
+                    Dim master As Boolean = reader.ReadBoolean()
+                    If Not IsMapPosition(guardX, guardY) OrElse moveDelay < 0 OrElse hitDelay < 0 Then
+                        Throw New InvalidDataException("The save contains an invalid guard position or delay.")
+                    End If
+
+                    ' Every mission phase promotes the first guard to the final opponent.
+                    If master AndAlso index <> 1 Then
+                        Throw New InvalidDataException("The save contains an invalid mission opponent.")
+                    End If
+                    Dim guard As New chall
+                    guard.InitializeState(guardX, guardY, index, health, moveDelay, hitDelay, dead)
+                    guard.IsFighting = fighting
+                    guard.IsMaster = master
+                    guard.HasKey = reader.ReadBoolean()
+                    guard.HasFoundOnce = reader.ReadBoolean()
+                    guard.IsBeingControled = reader.ReadBoolean()
+                    guard.IsPoisoned = reader.ReadBoolean()
+                    ' Keep the original loader's Boolean conversion of the saved needle count.
+                    Dim needleFlag As Boolean = reader.ReadNeedleFlag()
+                    guard.NumOfNeedles = -(needleFlag > False)
+                    saved.Guards(index) = guard
+                Next
+
+                For column As Integer = 1 To MapWidth
+                    For row As Integer = 1 To MapHeight
+                        Dim tile As Integer = reader.ReadInteger()
+                        If tile < 0 OrElse tile >= Me.stuff.Length Then
+                            Throw New InvalidDataException("The save contains an unknown map tile.")
+                        End If
+                        saved.Terrain(column, row) = tile
+                        saved.VisibleGrid(column, row) = tile
+                    Next
+                Next
+                reader.RequireEndOfFile()
+            End Using
+            Return saved
+        End Function
+
+        Private Sub ValidateSavedGame(saved As SavedGame)
+            If Not IsMapPosition(saved.px, saved.py) OrElse Not IsMapPosition(saved.WinX, saved.WinY) OrElse
+                Not IsMapPosition(saved.KeyX, saved.KeyY) OrElse Not IsMapPosition(saved.PanelX, saved.PanelY) OrElse
+                Not IsMapPosition(saved.MineX, saved.MineY) OrElse Not IsMapPosition(saved.MachineX, saved.MachineY) OrElse
+                Not IsMapPosition(saved.ExitX, saved.ExitY) Then
+                Throw New InvalidDataException("The save contains coordinates outside the map.")
+            End If
+            If saved.WPos < 0 OrElse saved.WPos >= saved.Weapons.Length Then
+                Throw New InvalidDataException("The save contains an invalid weapon index.")
+            End If
+            If saved.ChallAmount < 1 OrElse saved.ChallAmount > DefaultGuardCount OrElse
+                saved.ChallNum < 1 OrElse saved.ChallNum > saved.ChallAmount OrElse
+                saved.WControl < 0 OrElse saved.WControl > saved.ChallAmount OrElse
+                (saved.IsControling AndAlso saved.WControl = 0) Then
+                Throw New InvalidDataException("The save contains an invalid guard count or index.")
+            End If
+            If saved.Difficulty < THConstVars.Easy OrElse saved.Difficulty > THConstVars.Impossible OrElse
+                saved.Difficulty <> Math.Truncate(saved.Difficulty) Then
+                Throw New InvalidDataException("The save contains an invalid difficulty.")
+            End If
+            If saved.IsEscapingFromBomb AndAlso Not saved.HasTurnedOffMachine Then
+                Throw New InvalidDataException("The save contains an invalid machine escape state.")
+            End If
+            ' An inactive missile can be at its default coordinates or one step outside the map.
+            If saved.GX < 0 OrElse saved.GX > MapWidth + 1 OrElse saved.GY < 0 OrElse saved.GY > MapHeight + 1 OrElse
+                (saved.IsDoingGMissile AndAlso Not IsMapPosition(saved.GX, saved.GY)) OrElse
+                saved.GSpeed < 0 OrElse saved.GSpeed > 10 OrElse
+                (saved.GFront <> 0 AndAlso saved.GFront <> 90 AndAlso saved.GFront <> 180 AndAlso saved.GFront <> 270) OrElse
+                saved.WDepth < 0 OrElse saved.WDepth > Me.maxDepth Then
+                Throw New InvalidDataException("The save contains an invalid missile or swimming state.")
+            End If
+        End Sub
+
+        Private Shared Function IsMapPosition(column As Integer, row As Integer) As Boolean
+            Return column >= 1 AndAlso column <= MapWidth AndAlso row >= 1 AndAlso row <= MapHeight
+        End Function
+
+        Private Sub PrepareSavedGame(saved As SavedGame)
+            Using buffers As New DXSound.LoadSoundBuffers
+                For index As Integer = 1 To saved.ChallAmount
+                    Dim guard As chall = saved.Guards(index)
+                    If guard.IsMaster Then
+                        Dim health As Integer = guard.A
+                        guard.PrepareMaster(saved.HasKilledBrutus, saved.HasKilledBrutus2, saved.HasKilledMouse, buffers)
+                        guard.PlaceMaster(saved.px, saved.py, saved.NumAlert)
+                        guard.A = health
+                    End If
+                Next
+                If saved.IsWaitingForMachine OrElse saved.HasTurnedOffMachine Then
+                    saved.BigBlastSound = buffers.CreateFlat(DXSound.SoundPath & "\bigblast.wav")
+                End If
+                buffers.TransferOwnership()
+            End Using
+        End Sub
+
+        Private Sub InstallSavedGame(saved As SavedGame)
+            ' All reads, allocations and guard sound preparation have finished.
+            Me.IsFirstTimeLoading = saved.IsFirstTimeLoading
+            Me.IsControling = saved.IsControling
+            Me.SControl = saved.SControl
+            Me.WControl = saved.WControl
+            Me.AControl = saved.AControl
+            Me.UnlimitedHealth = saved.UnlimitedHealth
+            Me.UnlimitedBullets = saved.UnlimitedBullets
+            Me.h = saved.h
+            Me.x = saved.x
+            Me.y = saved.y
+            Me.Swrd = saved.Swrd
+            Me.Bullets = saved.Bullets
+            Me.Accuracy = saved.Accuracy
+            Me.WinX = saved.WinX
+            Me.WinY = saved.WinY
+            Me.px = saved.px
+            Me.py = saved.py
+            Me.ch = saved.ch
+            Me.HasKey = saved.HasKey
+            Me.WorkedPanel = saved.WorkedPanel
+            Me.Points = saved.Points
+            Me.bombs = saved.bombs
+            Me.KeyX = saved.KeyX
+            Me.KeyY = saved.KeyY
+            Me.PanelX = saved.PanelX
+            Me.PanelY = saved.PanelY
+            Me.IsFightingLast = saved.IsFightingLast
+            Me.HasKilledBrutus = saved.HasKilledBrutus
+            Me.WH = saved.WH
+            Me.MineX = saved.MineX
+            Me.MineY = saved.MineY
+            Me.BlewUpMineControl = saved.BlewUpMineControl
+            Me.ALaser = saved.ALaser
+            Me.short_2 = saved.short_2
+            Me.short_3 = saved.short_3
+            Me.IsDoingGMissile = saved.IsDoingGMissile
+            Me.GSpeed = saved.GSpeed
+            Me.GFront = saved.GFront
+            Me.IsInWater = saved.IsInWater
+            Me.WDepth = saved.WDepth
+            Me.SubPX = saved.SubPX
+            Me.SubPY = saved.SubPY
+            Me.DoingReflector = saved.DoingReflector
+            Me.GX = saved.GX
+            Me.GY = saved.GY
+            Me.RCount = saved.RCount
+            Me.IsWaitingForMachine = saved.IsWaitingForMachine
+            Me.CMachine = saved.CMachine
+            Me.HasShutDownCard = saved.HasShutDownCard
+            Me.DisableTeleports = saved.DisableTeleports
+            Me.NumAlert = saved.NumAlert
+            Me.ChallNum = saved.ChallNum
+            Me.ChallAmount = saved.ChallAmount
+            Me.WPos = saved.WPos
+            Me.HasTurnedOffMachine = saved.HasTurnedOffMachine
+            Me.HasBlownUpMachine = saved.HasBlownUpMachine
+            Me.MachineX = saved.MachineX
+            Me.MachineY = saved.MachineY
+            Me.ExitX = saved.ExitX
+            Me.ExitY = saved.ExitY
+            Me.EBomb = saved.EBomb
+            Me.IsEscapingFromBomb = saved.IsEscapingFromBomb
+            Me.HasMainKey = saved.HasMainKey
+            Me.HasKilledMouse = saved.HasKilledMouse
+            Me.HasKilledBrutus2 = saved.HasKilledBrutus2
+            Me.SGen = saved.SGen
+            THConstVars.Difficulty = saved.Difficulty
+            Me.Weapons = saved.Weapons
+            Me.challs = saved.Guards
+            Me.CGrid = saved.Visited
+            Me.Grid = saved.VisibleGrid
+            Me.BGrid = saved.Terrain
+            If saved.BigBlastSound IsNot Nothing Then Me.BigBlastSound = saved.BigBlastSound
+        End Sub
+
+        Private Class SavedGame
+            Public IsFirstTimeLoading As Boolean
+            Public IsControling As Boolean
+            Public SControl As Integer
+            Public WControl As Long
+            Public AControl As Integer
+            Public UnlimitedHealth As Boolean
+            Public UnlimitedBullets As Boolean
+            Public h As Integer
+            Public x As Integer
+            Public y As Integer
+            Public Swrd As Integer
+            Public Bullets As Integer
+            Public Accuracy As Integer
+            Public WinX As Integer
+            Public WinY As Integer
+            Public px As Integer
+            Public py As Integer
+            Public ch As Integer
+            Public HasKey As Boolean
+            Public WorkedPanel As Boolean
+            Public Points As Integer
+            Public bombs As Integer
+            Public KeyX As Integer
+            Public KeyY As Integer
+            Public PanelX As Integer
+            Public PanelY As Integer
+            Public IsFightingLast As Boolean
+            Public HasKilledBrutus As Boolean
+            Public WH As Integer
+            Public MineX As Integer
+            Public MineY As Integer
+            Public BlewUpMineControl As Boolean
+            Public ALaser As Integer
+            Public short_2 As Integer
+            Public short_3 As Integer
+            Public IsDoingGMissile As Boolean
+            Public GSpeed As Integer
+            Public GFront As Integer
+            Public IsInWater As Boolean
+            Public WDepth As Integer
+            Public SubPX As Integer
+            Public SubPY As Integer
+            Public DoingReflector As Boolean
+            Public GX As Integer
+            Public GY As Integer
+            Public RCount As Integer
+            Public IsWaitingForMachine As Boolean
+            Public CMachine As Integer
+            Public HasShutDownCard As Boolean
+            Public DisableTeleports As Boolean
+            Public NumAlert As Integer
+            Public ChallNum As Integer
+            Public ChallAmount As Integer
+            Public WPos As Integer
+            Public HasTurnedOffMachine As Boolean
+            Public HasBlownUpMachine As Boolean
+            Public MachineX As Integer
+            Public MachineY As Integer
+            Public ExitX As Integer
+            Public ExitY As Integer
+            Public EBomb As Integer
+            Public IsEscapingFromBomb As Boolean
+            Public HasMainKey As Boolean
+            Public HasKilledMouse As Boolean
+            Public HasKilledBrutus2 As Boolean
+            Public SGen As Integer
+            Public Difficulty As Single
+            Public Visited As Single(,)
+            Public Terrain As Integer(,)
+            Public VisibleGrid As Integer(,)
+            Public Weapons(WeaponSlotCount - 1) As String
+            Public Guards As chall()
+            Public BigBlastSound As DirectSoundSecondaryBuffer8
+        End Class
+
+        Private Class LegacySaveReader
+            Private ReadOnly input As StreamReader
+            Private ReadOnly token As New StringBuilder()
+            ' WriteLine emits signed integers, finite Singles, Boolean literals and short weapon names.
+            Private Const MaxTokenLength As Integer = 32
+            Private lastSeparator As Integer
+
+            Public Sub New(input As StreamReader)
+                Me.input = input
+            End Sub
+
+            Private Function ReadToken() As String
+                token.Clear()
+                Dim character As Integer = input.Read()
+                While character <> -1 AndAlso character <> 44 AndAlso character <> 13 AndAlso character <> 10
+                    If token.Length = MaxTokenLength Then Throw InvalidField()
+                    token.Append(ChrW(character))
+                    character = input.Read()
+                End While
+                lastSeparator = character
+                If character = 13 AndAlso input.Peek() = 10 Then input.Read()
+                If token.Length = 0 Then Throw InvalidField()
+                Return token.ToString()
+            End Function
+
+            Public Function ReadBoolean() As Boolean
+                Select Case ReadToken()
+                    Case "#TRUE#"
+                        Return True
+                    Case "#FALSE#"
+                        Return False
+                    Case Else
+                        Throw InvalidField()
+                End Select
+            End Function
+
+            Public Function ReadInteger() As Integer
+                Dim value As Integer
+                If Not Integer.TryParse(ReadToken(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, value) Then Throw InvalidField()
+                Return value
+            End Function
+
+            Public Function ReadLong() As Long
+                Dim value As Long
+                If Not Long.TryParse(ReadToken(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, value) Then Throw InvalidField()
+                Return value
+            End Function
+
+            Public Function ReadSingle() As Single
+                Dim value As Single
+                If Not Single.TryParse(ReadToken(), NumberStyles.Float, CultureInfo.InvariantCulture, value) OrElse
+                    Single.IsNaN(value) OrElse Single.IsInfinity(value) Then Throw InvalidField()
+                Return value
+            End Function
+
+            Public Function ReadWeapon() As String
+                Dim value As String = ReadToken()
+                If value.Length < 2 OrElse value(0) <> """"c OrElse value(value.Length - 1) <> """"c Then Throw InvalidField()
+                Return value.Substring(1, value.Length - 2)
+            End Function
+
+            Public Function ReadNeedleFlag() As Boolean
+                Dim value As String = ReadToken()
+                If value = "#TRUE#" Then Return True
+                If value = "#FALSE#" Then Return False
+                Dim count As Integer
+                If Not Integer.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, count) Then Throw InvalidField()
+                Return count <> 0
+            End Function
+
+            Public Sub RequireEndOfFile()
+                If lastSeparator = 44 OrElse input.Peek() <> -1 Then
+                    Throw New InvalidDataException("The save has extra data after the map.")
+                End If
+            End Sub
+
+            Private Shared Function InvalidField() As InvalidDataException
+                Return New InvalidDataException("The save is incomplete or contains an invalid field.")
+            End Function
+        End Class
 
         Private Sub file_save_click()
             Try
@@ -3422,8 +3708,8 @@ Label_02E2:
                 'Me.Grid = New Short((Me.x + 1) - 1, (Me.y + 1) - 1) {}
                 'Me.BGrid = New Short((Me.x + 1) - 1, (Me.y + 1) - 1) {}
                 'Me.CGrid = New Single((Me.x + 1) - 1, (Me.y + 1) - 1) {}
-                Me.ChallAmount = &H2710
-                Me.Weapons = New String(7 - 1) {}
+                Me.ChallAmount = DefaultGuardCount
+                Me.Weapons = New String(WeaponSlotCount - 1) {}
                 Me.DetectRange = 1
                 VBMath.Randomize()
                 Me.ClickSound.Stop()
@@ -3619,9 +3905,7 @@ Label_02E2:
                     Case 1
                         Exit Do
                     Case 2
-                        Me.file_load_click()
-
-                        If (Me.FileName <> "") Then
+                        If Me.file_load_click() Then
                             ResumeGame = True
                             Exit Do
                         End If
@@ -5704,8 +5988,12 @@ Label_02E2:
         Public Key As Integer
         Public ControlPanel As Integer
         Public h As Integer
-        Public x As Integer = 400
-        Public y As Integer = 400
+        Private Const MapWidth As Integer = 400
+        Private Const MapHeight As Integer = 400
+        Private Const DefaultGuardCount As Integer = 10000
+        Private Const WeaponSlotCount As Integer = 7
+        Public x As Integer = MapWidth
+        Public y As Integer = MapHeight
         Private Grid(0 To Me.x, 0 To Me.y) As Integer
         Private BGrid(0 To Me.x + 1, 0 To Me.y + 1) As Integer
         Private CGrid(0 To Me.x + 1, 0 To Me.y + 1) As Single

@@ -1,6 +1,7 @@
 ﻿Imports DxVBLibA
 Imports Microsoft.VisualBasic.CompilerServices
 Imports System
+Imports System.Collections.Generic
 Imports System.Runtime.InteropServices
 Imports System.Windows.Forms
 
@@ -271,6 +272,51 @@ Namespace th
             THConstVars.MWait(10)
             Return buffer
         End Function
+
+        ' Owns only new secondary buffers created for a load. The device and listener are borrowed.
+        Friend NotInheritable Class LoadSoundBuffers
+            Implements IDisposable
+
+            Private ReadOnly owned As New List(Of DirectSoundSecondaryBuffer8)
+
+            Public Function Create(fileName As String, flags As CONST_DSBCAPSFLAGS) As DirectSoundSecondaryBuffer8
+                Dim description As New DSBUFFERDESC With {.lFlags = flags}
+                Dim buffer As DirectSoundSecondaryBuffer8 = DXSound.objDS.CreateSoundBufferFromFile(fileName, description)
+                owned.Add(buffer)
+                Return buffer
+            End Function
+
+            Public Function CreateFlat(fileName As String) As DirectSoundSecondaryBuffer8
+                Return Create(fileName, CONST_DSBCAPSFLAGS.DSBCAPS_GLOBALFOCUS Or
+                              CONST_DSBCAPSFLAGS.DSBCAPS_CTRLVOLUME Or CONST_DSBCAPSFLAGS.DSBCAPS_CTRLPAN)
+            End Function
+
+            Public Function CreatePositional(fileName As String) As DirectSoundSecondaryBuffer8
+                Dim buffer As DirectSoundSecondaryBuffer8 = Create(fileName, CONST_DSBCAPSFLAGS.DSBCAPS_MUTE3DATMAXDISTANCE Or
+                    CONST_DSBCAPSFLAGS.DSBCAPS_CTRLVOLUME Or CONST_DSBCAPSFLAGS.DSBCAPS_CTRL3D)
+                Dim spatial As DirectSound3DBuffer8 = buffer.GetDirectSound3DBuffer()
+                Try
+                    spatial.SetMinDistance(2.0!, CONST_DS3DAPPLYFLAGS.DS3D_IMMEDIATE)
+                    spatial.SetMaxDistance(30.0!, CONST_DS3DAPPLYFLAGS.DS3D_IMMEDIATE)
+                Finally
+                    ' Release this acquisition of the new buffer's 3D interface.
+                    Marshal.ReleaseComObject(spatial)
+                End Try
+                Return buffer
+            End Function
+
+            Public Sub TransferOwnership()
+                owned.Clear()
+            End Sub
+
+            Public Sub Dispose() Implements IDisposable.Dispose
+                For Each buffer As DirectSoundSecondaryBuffer8 In owned
+                    ' Release the single acquisition made by Create, even if setup failed.
+                    Marshal.ReleaseComObject(buffer)
+                Next
+                owned.Clear()
+            End Sub
+        End Class
 
         Public Shared Sub smethod_1(ByRef Sound As DirectSoundSecondaryBuffer8, ByVal bCloseFirst As Boolean, ByVal bLoopSound As Boolean, ByRef x As Integer, ByRef y As Integer, ByRef Optional z As Integer = 0)
             Dim buffer As DirectSound3DBuffer8 = Sound.GetDirectSound3DBuffer

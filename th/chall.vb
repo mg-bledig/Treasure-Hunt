@@ -652,6 +652,11 @@ Namespace th
         End Sub
 
         Public Sub init(ByRef px As Integer, ByRef py As Integer, ByRef p As Integer, ByRef CHealth As Integer, ByRef s As Integer, ByRef t As Integer, ByRef Optional dead As Boolean = False)
+            InitializeState(px, py, p, CHealth, s, t, dead)
+            Me.ShowChall()
+        End Sub
+
+        Friend Sub InitializeState(px As Integer, py As Integer, p As Integer, CHealth As Integer, s As Integer, t As Integer, dead As Boolean)
             Me.CSeconds = s
             Me.HSeconds = t
             Me.IsDeadValid = dead
@@ -664,7 +669,6 @@ Namespace th
                 Me.y = &HB2
             End If
             Me.PosNum = p
-            Me.ShowChall()
         End Sub
 
         Public Sub LoadSounds()
@@ -983,50 +987,72 @@ Namespace th
         End Sub
 
         Public Sub TurnIntoMaster()
-            If Not Me.HasLoadedSounds Then
+            Dim game As mainFRM = THF.F
+            PrepareMaster(game.HasKilledBrutus, game.HasKilledBrutus2, game.HasKilledMouse)
+            game.ThingReplace(Me.x, Me.y, game.GetBGrid(Me.x, Me.y))
+            PlaceMaster(game.px, game.py, game.NumAlert)
+        End Sub
+
+        Friend Sub PrepareMaster(HasKilledBrutus As Boolean, HasKilledBrutus2 As Boolean, HasKilledMouse As Boolean,
+                                 Optional staged As DXSound.LoadSoundBuffers = Nothing)
+            Dim createPositional As Func(Of String, DirectSoundSecondaryBuffer8)
+            Dim createFlat As Func(Of String, DirectSoundSecondaryBuffer8)
+            If staged Is Nothing Then
                 Me.LoadSounds()
+                THConstVars.CannotDoKeydown = True
+                createPositional = Function(fileName) DXSound.smethod_0(fileName, 2.0!, 30)
+                createFlat = AddressOf DXSound.LoadSound
+            Else
+                createPositional = AddressOf staged.CreatePositional
+                createFlat = AddressOf staged.CreateFlat
+                ' Only the branch that keeps the normal launch sound needs to create it.
+                If HasKilledBrutus AndAlso HasKilledBrutus2 AndAlso HasKilledMouse Then
+                    Me.BombLaunchSound = createPositional(DXSound.SoundPath & "\launch.wav")
+                End If
+                Me.HasLoadedSounds = True
+                Me.HasUnloadedSounds = False
             End If
-            THConstVars.CannotDoKeydown = True
-            If ((THF.F.HasKilledBrutus2 And THF.F.HasKilledBrutus) And Not THF.F.HasKilledMouse) Then
-                Me.challGunSound = DXSound.smethod_0((DXSound.SoundPath & "\mm5.wav"), 2.0!, 30)
-                Me.challHitSound = DXSound.smethod_0((DXSound.SoundPath & "\mm3.wav"), 2.0!, 30)
-                Me.ChallDieSound = DXSound.LoadSound((DXSound.SoundPath & "\mm4.wav"))
-                Me.BAttemptEscape1Sound = DXSound.smethod_0((DXSound.SoundPath & "\mm2.wav"), 2.0!, 30)
-                Me.BAttemptEscape2Sound = DXSound.smethod_0((DXSound.SoundPath & "\mm2.wav"), 2.0!, 30)
-                Me.BombLaunchSound = DXSound.smethod_0((DXSound.SoundPath & "\launchlast.wav"), 2.0!, 30)
-                Me.BombDetSound = DXSound.smethod_0((DXSound.SoundPath & "\explodelast.wav"), 2.0!, 30)
-                Me.directSoundSecondaryBuffer8_0 = DXSound.smethod_0((DXSound.SoundPath & "\mm2.wav"), 2.0!, 30)
+            If ((HasKilledBrutus2 And HasKilledBrutus) And Not HasKilledMouse) Then
+                Me.challGunSound = createPositional(DXSound.SoundPath & "\mm5.wav")
+                Me.challHitSound = createPositional(DXSound.SoundPath & "\mm3.wav")
+                Me.ChallDieSound = createFlat(DXSound.SoundPath & "\mm4.wav")
+                Me.BAttemptEscape1Sound = createPositional(DXSound.SoundPath & "\mm2.wav")
+                Me.BAttemptEscape2Sound = createPositional(DXSound.SoundPath & "\mm2.wav")
+                Me.BombLaunchSound = createPositional(DXSound.SoundPath & "\launchlast.wav")
+                Me.BombDetSound = createPositional(DXSound.SoundPath & "\explodelast.wav")
+                Me.directSoundSecondaryBuffer8_0 = createPositional(DXSound.SoundPath & "\mm2.wav")
                 Me.CSeconds = 0
                 Me.HSeconds = 0
                 Me.A = &H1D4C
                 Me.LRange = 1
             End If
-            If (Not THF.F.HasKilledBrutus Or Not THF.F.HasKilledBrutus2) Then
-                Me.challGunSound = DXSound.smethod_0((DXSound.SoundPath & "\challgunl.wav"), 2.0!, 30)
-                Me.challHitSound = DXSound.smethod_0((DXSound.SoundPath & "\challgruntl.wav"), 2.0!, 30)
-                If Not THF.F.HasKilledBrutus Then
-                    Me.ChallDieSound = DXSound.LoadSound((DXSound.SoundPath & "\challdiel.wav"))
+            If (Not HasKilledBrutus Or Not HasKilledBrutus2) Then
+                Me.challGunSound = createPositional(DXSound.SoundPath & "\challgunl.wav")
+                Me.challHitSound = createPositional(DXSound.SoundPath & "\challgruntl.wav")
+                If Not HasKilledBrutus Then
+                    Me.ChallDieSound = createFlat(DXSound.SoundPath & "\challdiel.wav")
                 Else
-                    Me.ChallDieSound = DXSound.LoadSound((DXSound.SoundPath & "\challdiel2.wav"))
+                    Me.ChallDieSound = createFlat(DXSound.SoundPath & "\challdiel2.wav")
                 End If
-                Me.BombLaunchSound = DXSound.smethod_0((DXSound.SoundPath & "\launchlast.wav"), 2.0!, 30)
-                Me.BombDetSound = DXSound.smethod_0((DXSound.SoundPath & "\explodelast.wav"), 2.0!, 30)
-                Me.BAttemptEscape1Sound = DXSound.smethod_0((DXSound.SoundPath & "\brutus1.wav"), 2.0!, 30)
-                Me.BAttemptEscape2Sound = DXSound.smethod_0((DXSound.SoundPath & "\brutus3.wav"), 2.0!, 30)
-                Me.directSoundSecondaryBuffer8_0 = DXSound.smethod_0((DXSound.SoundPath & "\brutus2.wav"), 2.0!, 30)
+                Me.BombLaunchSound = createPositional(DXSound.SoundPath & "\launchlast.wav")
+                Me.BombDetSound = createPositional(DXSound.SoundPath & "\explodelast.wav")
+                Me.BAttemptEscape1Sound = createPositional(DXSound.SoundPath & "\brutus1.wav")
+                Me.BAttemptEscape2Sound = createPositional(DXSound.SoundPath & "\brutus3.wav")
+                Me.directSoundSecondaryBuffer8_0 = createPositional(DXSound.SoundPath & "\brutus2.wav")
                 Me.CSeconds = 1
                 Me.HSeconds = 1
                 Me.A = &H1B58
                 Me.LRange = 5
             End If
+        End Sub
+
+        Friend Sub PlaceMaster(playerX As Integer, playerY As Integer, ByRef alertCount As Integer)
             Me.IsMaster = True
-            THF.F.ThingReplace(Me.x, Me.y, THF.F.GetBGrid(Me.x, Me.y))
-            Me.x = THF.F.px
-            Me.y = THF.F.py
+            Me.x = playerX
+            Me.y = playerY
             Me.IsDeadValid = False
             If Me.IsFighting Then
-                Dim f As mainFRM = THF.F
-                f.NumAlert -= 1
+                alertCount -= 1
                 Me.IsFighting = False
             End If
         End Sub
