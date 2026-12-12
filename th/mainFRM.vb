@@ -41,7 +41,7 @@ Namespace th
         ' It will also prevent the game from treating keys in this box as game actions.
         Private Sub disableGameLoop()
             Timer1.Enabled = False
-            SuspendMissileTiming()
+            SuspendElapsedTiming()
         End Sub
 
         Private Sub enableGameLoop()
@@ -106,12 +106,12 @@ Namespace th
             If Me.IsInPauseState Then
                 Me.UnmuteSounds()
                 Me.IsInPauseState = False
-                SuspendMissileTiming()
+                SuspendElapsedTiming()
                 THConstVars.CannotDoKeydown = False
             ElseIf Not THConstVars.CannotDoKeydown Then
                 Me.MuteSounds()
                 Me.IsInPauseState = True
-                SuspendMissileTiming()
+                SuspendElapsedTiming()
                 THConstVars.CannotDoKeydown = True
                 DXSound.PlaySound(Me.GetSound, True, False, False, 0, 0, "", False)
             End If
@@ -775,6 +775,7 @@ Label_0CFA:
                 str3 = ""
                 flag6 = False
                 DXSound.PlaySound(Me.WorkedPanelSound, flag3, flag4, flag5, num2, num3, str3, flag6)
+                machineCountdown = Nothing
                 Me.IsWaitingForMachine = True
                 Me.IsFightingLast = True
                 str3 = "r8.wav"
@@ -979,46 +980,40 @@ Label_02E2:
             End If
         End Sub
 
-        Private Sub CountdownMachine()
-            If (machineTracker * frameTime >= 1000) Then
-                machineTracker = 0
-                If Me.IsWaitingForMachine Then
-                    Dim flag As Boolean
-                    Dim flag2 As Boolean
-                    Dim flag3 As Boolean
-                    Dim num As Integer
-                    Dim num2 As Integer
-                    Dim str As String
-                    Dim flag4 As Boolean
-                    If (Me.CMachine <= 0) Then
-                        Me.HasTurnedOffMachine = True
-                        flag = True
-                        flag2 = False
-                        flag3 = False
-                        num = 0
-                        num2 = 0
-                        str = ""
-                        flag4 = False
-                        DXSound.PlaySound(Me.MachineTurnOffSound, flag, flag2, flag3, num, num2, str, flag4)
-                        Me.MachineSound.Stop()
-                        str = "r9.wav"
-                        flag4 = False
-                        DXSound.Radio(str, flag4)
-                        Me.IsWaitingForMachine = False
-                    Else
-                        Me.CMachine = ((Me.CMachine - 1))
-                        flag4 = True
-                        flag3 = False
-                        flag2 = False
-                        num2 = 0
-                        num = 0
-                        str = ""
-                        flag = False
-                        DXSound.PlaySound(Me.BombBeepSound, flag4, flag3, flag2, num2, num, str, flag)
-                    End If
-                End If
+        Private Sub CountdownMachine(timestamp As Long)
+            If Not Me.IsWaitingForMachine OrElse Not machineCountdown.SecondIsDue(timestamp) Then Return
+            Dim flag As Boolean
+            Dim flag2 As Boolean
+            Dim flag3 As Boolean
+            Dim num As Integer
+            Dim num2 As Integer
+            Dim str As String
+            Dim flag4 As Boolean
+            If (Me.CMachine <= 0) Then
+                Me.IsWaitingForMachine = False
+                Me.HasTurnedOffMachine = True
+                flag = True
+                flag2 = False
+                flag3 = False
+                num = 0
+                num2 = 0
+                str = ""
+                flag4 = False
+                DXSound.PlaySound(Me.MachineTurnOffSound, flag, flag2, flag3, num, num2, str, flag4)
+                Me.MachineSound.Stop()
+                str = "r9.wav"
+                flag4 = False
+                DXSound.Radio(str, flag4)
             Else
-                machineTracker += 1
+                Me.CMachine = ((Me.CMachine - 1))
+                flag4 = True
+                flag3 = False
+                flag2 = False
+                num2 = 0
+                num = 0
+                str = ""
+                flag = False
+                DXSound.PlaySound(Me.BombBeepSound, flag4, flag3, flag2, num2, num, str, flag)
             End If
         End Sub
 
@@ -1443,44 +1438,39 @@ Label_02E2:
             End If
         End Sub
 
-        Private Sub DoIfEscapingFromBomb()
-            If (bombTracker * frameTime >= 1000) Then
-                bombTracker = 0
-                If Me.IsEscapingFromBomb Then
-                    Me.EBomb = ((Me.EBomb - 1))
-                    Dim bCloseFirst As Boolean = True
-                    Dim bLoopSound As Boolean = False
-                    Dim performEffects As Boolean = False
-                    Dim x As Integer = 0
-                    Dim y As Integer = 0
-                    Dim dVolume As String = ""
-                    Dim waitTillDone As Boolean = False
-                    DXSound.PlaySound(Me.BombBeepSound, bCloseFirst, bLoopSound, performEffects, x, y, dVolume, waitTillDone)
-                    If (Me.EBomb <= 60) Then
-                        waitTillDone = False
-                        performEffects = True
-                        bLoopSound = False
-                        y = 0
-                        x = 0
-                        dVolume = ""
-                        bCloseFirst = False
-                        DXSound.PlaySound(Me.BombAlarmSound, waitTillDone, performEffects, bLoopSound, y, x, dVolume, bCloseFirst)
-                    End If
-                    If (Me.EBomb <= 0) Then
-                        waitTillDone = True
-                        performEffects = False
-                        bLoopSound = False
-                        y = 0
-                        x = 0
-                        dVolume = ""
-                        bCloseFirst = False
-                        DXSound.PlaySound(Me.BigBlastSound, waitTillDone, performEffects, bLoopSound, y, x, dVolume, bCloseFirst)
-                        Me.MuteSounds()
-                        Me.h = 0
-                    End If
-                End If
-            Else
-                bombTracker += 1
+        Private Sub DoIfEscapingFromBomb(timestamp As Long)
+            If Not Me.IsEscapingFromBomb OrElse Not escapeCountdown.SecondIsDue(timestamp) Then Return
+            If Me.EBomb > 0 Then Me.EBomb -= 1
+            Dim bCloseFirst As Boolean = True
+            Dim bLoopSound As Boolean = False
+            Dim performEffects As Boolean = False
+            Dim x As Integer = 0
+            Dim y As Integer = 0
+            Dim dVolume As String = ""
+            Dim waitTillDone As Boolean = False
+            DXSound.PlaySound(Me.BombBeepSound, bCloseFirst, bLoopSound, performEffects, x, y, dVolume, waitTillDone)
+            If (Me.EBomb <= 60) Then
+                waitTillDone = False
+                performEffects = True
+                bLoopSound = False
+                y = 0
+                x = 0
+                dVolume = ""
+                bCloseFirst = False
+                DXSound.PlaySound(Me.BombAlarmSound, waitTillDone, performEffects, bLoopSound, y, x, dVolume, bCloseFirst)
+            End If
+            If (Me.EBomb <= 0) Then
+                Me.IsEscapingFromBomb = False
+                waitTillDone = True
+                performEffects = False
+                bLoopSound = False
+                y = 0
+                x = 0
+                dVolume = ""
+                bCloseFirst = False
+                DXSound.PlaySound(Me.BigBlastSound, waitTillDone, performEffects, bLoopSound, y, x, dVolume, bCloseFirst)
+                Me.MuteSounds()
+                Me.h = 0
             End If
         End Sub
 
@@ -1873,6 +1863,9 @@ Label_02E2:
                 If saved.IsWaitingForMachine OrElse saved.HasTurnedOffMachine Then
                     saved.BigBlastSound = buffers.CreateFlat(DXSound.SoundPath & "\bigblast.wav")
                 End If
+                If saved.IsEscapingFromBomb Then
+                    saved.BombAlarmSound = buffers.CreateFlat(DXSound.SoundPath & "\bombalarm.wav")
+                End If
                 buffers.TransferOwnership()
             End Using
         End Sub
@@ -1930,6 +1923,7 @@ Label_02E2:
             Me.RCount = saved.RCount
             Me.IsWaitingForMachine = saved.IsWaitingForMachine
             Me.CMachine = saved.CMachine
+            machineCountdown = Nothing
             Me.HasShutDownCard = saved.HasShutDownCard
             Me.DisableTeleports = saved.DisableTeleports
             Me.NumAlert = saved.NumAlert
@@ -1943,6 +1937,7 @@ Label_02E2:
             Me.ExitX = saved.ExitX
             Me.ExitY = saved.ExitY
             Me.EBomb = saved.EBomb
+            escapeCountdown = Nothing
             Me.IsEscapingFromBomb = saved.IsEscapingFromBomb
             Me.HasMainKey = saved.HasMainKey
             Me.HasKilledMouse = saved.HasKilledMouse
@@ -1955,6 +1950,7 @@ Label_02E2:
             Me.Grid = saved.VisibleGrid
             Me.BGrid = saved.Terrain
             If saved.BigBlastSound IsNot Nothing Then Me.BigBlastSound = saved.BigBlastSound
+            If saved.BombAlarmSound IsNot Nothing Then Me.BombAlarmSound = saved.BombAlarmSound
         End Sub
 
         Private Class SavedGame
@@ -2031,6 +2027,7 @@ Label_02E2:
             Public Weapons(WeaponSlotCount - 1) As String
             Public Guards As chall()
             Public BigBlastSound As DirectSoundSecondaryBuffer8
+            Public BombAlarmSound As DirectSoundSecondaryBuffer8
         End Class
 
         Private Class LegacySaveReader
@@ -2911,6 +2908,7 @@ Label_02E2:
                     Do While (Me.directSoundSecondaryBuffer8_1.GetStatus = CONST_DSBSTATUSFLAGS.DSBSTATUS_PLAYING)
                         Application.DoEvents()
                     Loop
+                    escapeCountdown = Nothing
                     Me.IsEscapingFromBomb = True
                     num3 = 0
                     Me.AllThingReplace(Me.GX, Me.GY, num3)
@@ -3161,11 +3159,13 @@ Label_02E2:
             Me.DoingReflector = False
             Me.IsWaitingForMachine = False
             Me.CMachine = 180
+            machineCountdown = Nothing
             Me.HasShutDownCard = False
             Me.NumAlert = 0
             Me.HasTurnedOffMachine = False
             Me.HasBlownUpMachine = False
             Me.EBomb = 90
+            escapeCountdown = Nothing
             Me.IsEscapingFromBomb = False
             Me.HasMainKey = False
             Me.HasKilledMouse = False
@@ -4279,14 +4279,23 @@ Label_02E2:
             Loop
         End Sub
 
-        Private Sub OMove_Tick(advanceMissile As Boolean)
+        Private Sub OMove_Tick(advanceElapsedTimers As Boolean)
             Me.SetC()
             Me.DoIfInWater()
-            If advanceMissile Then Me.RemoteControlMissile()
+            If advanceElapsedTimers Then Me.RemoteControlMissile()
             Me.EndReflector()
             Me.TooCloseToMachine()
-            Me.DoIfEscapingFromBomb()
-            Me.CountdownMachine()
+            If advanceElapsedTimers Then
+                ' A projectile can keep gameplay updates enabled during a key lock.
+                ' Mission time still pauses during the locked transition.
+                If THConstVars.CannotDoKeydown Then
+                    SuspendMissionCountdowns()
+                Else
+                    Dim timestamp As Long = Stopwatch.GetTimestamp()
+                    Me.DoIfEscapingFromBomb(timestamp)
+                    Me.CountdownMachine(timestamp)
+                End If
+            End If
             Me.GenHealth()
             Me.TargetBeep()
             Me.TSSRooms()
@@ -4638,6 +4647,41 @@ Label_02E2:
         Private Sub reg()
             Me.EnableInFull()
         End Sub
+
+        Private Sub SuspendElapsedTiming()
+            SuspendMissileTiming()
+            SuspendMissionCountdowns()
+        End Sub
+
+        Private Sub SuspendMissionCountdowns()
+            machineCountdown.Suspend()
+            escapeCountdown.Suspend()
+        End Sub
+
+        Private Structure MissionCountdownClock
+            Private lastTimestamp As Long?
+            Private elapsedTicks As Long
+            Private Const StallMilliseconds As Integer = 250
+
+            Public Sub Suspend()
+                lastTimestamp = Nothing
+            End Sub
+
+            Public Function SecondIsDue(timestamp As Long) As Boolean
+                If lastTimestamp.HasValue Then
+                    Dim elapsed As Long = timestamp - lastTimestamp.Value
+                    ' Carry ordinary jitter. Exclude long unclassified stalls to avoid rushed cues.
+                    If elapsed >= 0 AndAlso elapsed <= Stopwatch.Frequency * StallMilliseconds \ 1000 Then
+                        elapsedTicks += elapsed
+                    End If
+                End If
+                lastTimestamp = timestamp
+                If elapsedTicks < Stopwatch.Frequency Then Return False
+
+                elapsedTicks -= Stopwatch.Frequency
+                Return True
+            End Function
+        End Structure
 
         Private Sub SuspendMissileTiming()
             missileLastTimestamp = -1
@@ -5141,18 +5185,18 @@ Label_02E2:
         End Sub
 
         Private Sub updateFrame()
-            ' Message pumping can dispatch nested frames. Only the outer frame advances the missile.
-            Dim advanceMissile As Boolean = Not missileFrameActive
-            missileFrameActive = True
+            ' Message pumping can dispatch nested frames. Only the outer frame advances elapsed timers.
+            Dim advanceElapsedTimers As Boolean = Not elapsedTimingFrameActive
+            elapsedTimingFrameActive = True
             Try
                 System.Diagnostics.Debug.WriteLine("timer: before performaction")
                 performActions()
                 System.Diagnostics.Debug.WriteLine("timer: after performaction")
                 If ((Not ((THConstVars.CannotDoKeydown And Not Me.IsLaunchingControl) And Not Me.IsLaunchingNeedle) AndAlso Not Me.IsInPauseState)) Then
                     System.Diagnostics.Debug.WriteLine("timer: ok to execute oMove_tick")
-                    Me.OMove_Tick(advanceMissile)
+                    Me.OMove_Tick(advanceElapsedTimers)
                 Else
-                    SuspendMissileTiming()
+                    SuspendElapsedTiming()
                 End If
                 frameTracker += 1
                 Select Case THConstVars.Difficulty
@@ -5185,7 +5229,7 @@ Label_02E2:
             Catch e As Exception
                 THConstVars.handleException(e, Timer1)
             Finally
-                If advanceMissile Then missileFrameActive = False
+                If advanceElapsedTimers Then elapsedTimingFrameActive = False
             End Try
         End Sub
 
@@ -5894,6 +5938,7 @@ Label_02E2:
             If Not Me.HasKilledMouse Then
                 Me.HasKilledMouse = True
             Else
+                Me.IsEscapingFromBomb = False
                 THConstVars.CannotDoKeydown = True
                 Me.MuteSounds()
                 Dim bCloseFirst As Boolean = True
@@ -6178,7 +6223,7 @@ Label_02E2:
         Private Const MaxMissileSampleMilliseconds As Integer = 100
         Private missileLastTimestamp As Long = -1
         Private missileElapsedTicks As Long
-        Private missileFrameActive As Boolean
+        Private elapsedTimingFrameActive As Boolean
         Public Mine As Integer
         Private MineControl As Integer
         Private MineGuard As Integer
@@ -6264,8 +6309,8 @@ Label_02E2:
         Private maxDepth As Integer = 30
         Private waterTracker As Integer
         Private needleTracker As Integer
-        Private bombTracker As Integer
-        Private machineTracker As Integer
+        Private escapeCountdown As MissionCountdownClock
+        Private machineCountdown As MissionCountdownClock
         Private controlTracker As Integer
         Private tooCloseToMachineTracker As Integer
         Private controlLaunchTracker As Integer
