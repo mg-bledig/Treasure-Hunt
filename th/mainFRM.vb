@@ -3168,6 +3168,8 @@ Label_02E2:
         End Sub
 
         Public Function IsChall(ByVal x As Integer, ByVal y As Integer) As Boolean
+            If Not IsMapPosition(x, y) Then Return False
+
             Dim flag As Boolean
             Dim num As Integer = Me.Grid(x, y)
             If ((((num = Me.challenger) Or (num = Me.Mouse)) Or (num = Me.JamesBrutus)) Or (num = Me.ChallWithKey)) Then
@@ -3290,8 +3292,8 @@ Label_02E2:
             If a = WalkDirection.north Then
                 Do While (num5 < 20)
                     num5 = ((num5 + 1))
-                    If (((gY + num5)) > Me.y) Then
-                        Me.NStop = True
+                    If Not IsMapPosition(gX, gY + num5) Then
+                        AnnounceInvalidDirection()
                         Return
                     End If
                     num = Me.Grid(gX, ((gY + num5)))
@@ -3336,8 +3338,8 @@ Label_02E2:
             If a = WalkDirection.south Then
                 Do While (num5 < 20)
                     num5 = ((num5 + 1))
-                    If (((gY - num5)) < 1) Then
-                        Me.NStop = True
+                    If Not IsMapPosition(gX, gY - num5) Then
+                        AnnounceInvalidDirection()
                         Return
                     End If
                     num = Me.Grid(gX, ((gY - num5)))
@@ -3382,8 +3384,8 @@ Label_02E2:
             If a = WalkDirection.west Then
                 Do While (num5 < 20)
                     num5 = ((num5 + 1))
-                    If (((gX - num5)) < 1) Then
-                        Me.NStop = True
+                    If Not IsMapPosition(gX - num5, gY) Then
+                        AnnounceInvalidDirection()
                         Return
                     End If
                     num = Me.Grid(((gX - num5)), gY)
@@ -3428,8 +3430,8 @@ Label_02E2:
             If a = WalkDirection.east Then
                 Do While (num5 < 20)
                     num5 = ((num5 + 1))
-                    If (((gX + num5)) > Me.x) Then
-                        Me.NStop = True
+                    If Not IsMapPosition(gX + num5, gY) Then
+                        AnnounceInvalidDirection()
                         Return
                     End If
                     num = Me.Grid(((gX + num5)), gY)
@@ -4056,10 +4058,14 @@ Label_02E2:
             DXSound.PlaySound(Me.NNumber, bCloseFirst, bLoopSound, performEffects, x, y, dVolume, waitTillDone)
         End Sub
 
+        Private Sub AnnounceInvalidDirection()
+            Me.NLS((DXSound.string_0 & "\ncannot.wav"), False)
+            Me.NStop = True
+        End Sub
+
         Private Function isBlocked(x As Integer, y As Integer) As Boolean
-            If x < 1 Or x > Me.x Or y < 1 Or y > Me.y Then
-                Me.NLS((DXSound.string_0 & "\ncannot.wav"), False)
-                Me.NStop = True
+            If Not IsMapPosition(x, y) Then
+                AnnounceInvalidDirection()
                 Return True
             ElseIf Me.GetBlock(x, y) Then
                 DXSound.PlaySound(Me.WallCrashSound, True, False, False, 0, 0, "", False)
@@ -4119,8 +4125,8 @@ Label_02E2:
             If Not IsInWater Then
                 Exit Sub
             End If
-            Dim tx As Integer = Me.px
-            Dim ty As Integer = Me.py
+            Dim nextX As Integer = Me.px
+            Dim nextY As Integer = Me.py
             Select Case d
                 ' For up and down, we don't want rapid-fire. If we use canSwim here, we will get rapid-fire since
                 ' the swimSound doesn't play
@@ -4135,30 +4141,30 @@ Label_02E2:
                 Case SwimDirection.north
                     If WDepth = 0 Then Exit Sub
                     If Not canSwim(pressedActionButtonInLastTick) Then Exit Sub
-                    Me.py = ((Me.py + 1))
+                    nextY += 1
                     Exit Select
                 Case SwimDirection.south
                     If WDepth = 0 Then Exit Sub
                     If Not canSwim(pressedActionButtonInLastTick) Then Exit Sub
-                    Me.py = ((Me.py - 1))
+                    nextY -= 1
                     Exit Select
                 Case SwimDirection.east
                     ' For east and west, since these are done using arrow keys we change movedInLastTick instead of pressedActionButtonInLastTick
                     If WDepth = 0 Then Exit Sub
                     If Not canSwim(movedInLastTick) Then Exit Sub
-                    Me.px = ((Me.px + 1))
+                    nextX += 1
                     Exit Select
                 Case SwimDirection.west
                     If WDepth = 0 Then Exit Sub
                     If Not canSwim(movedInLastTick) Then Exit Sub
-                    Me.px = ((Me.px - 1))
+                    nextX -= 1
                     Exit Select
             End Select
-            If isBlocked(Me.px, Me.py) Then
-                Me.px = tx
-                Me.py = ty
+            If Not isBlocked(nextX, nextY) AndAlso (px <> nextX OrElse py <> nextY) Then
+                px = nextX
+                py = nextY
+                DXSound.PlaySound(SwimSound, True, False, False, 0, 0, "", False)
             End If
-            If px <> tx Or py <> ty Then DXSound.PlaySound(SwimSound, True, False, False, 0, 0, "", False)
             Determine()
             Me.DidNotSwim = 0
         End Sub
@@ -4173,43 +4179,43 @@ Label_02E2:
             If Not canTakeStep() Then
                 Exit Sub
             End If
-            Dim tx As Integer = px
-            Dim ty As Integer = py
+            Dim nextX As Integer = px
+            Dim nextY As Integer = py
             Select Case w
                 Case WalkDirection.north
                     If Not inMindOfGuard() Then
-                        py += 1
+                        nextY += 1
                     Else
                         challs(WControl).ControlChall(chall.ControlAction.north)
                     End If
                     Exit Select
                 Case WalkDirection.south
                     If Not inMindOfGuard() Then
-                        py -= 1
+                        nextY -= 1
                     Else
                         challs(WControl).ControlChall(chall.ControlAction.south)
                     End If
                     Exit Select
                 Case WalkDirection.east
                     If Not inMindOfGuard() Then
-                        px += 1
+                        nextX += 1
                     Else
                         challs(WControl).ControlChall(chall.ControlAction.east)
                     End If
                     Exit Select
                 Case WalkDirection.west
                     If Not inMindOfGuard() Then
-                        px -= 1
+                        nextX -= 1
                     Else
                         challs(WControl).ControlChall(chall.ControlAction.west)
                     End If
                     Exit Select
             End Select
-            If isBlocked(px, py) Then
-                px = tx
-                py = ty
-            End If
-            If px <> tx Or py <> ty Then
+            ' The blocked-movement announcement pumps messages. Keep the live position valid while it plays.
+            If isBlocked(nextX, nextY) Then Return
+            If px <> nextX OrElse py <> nextY Then
+                px = nextX
+                py = nextY
                 If (Me.whichFootstep = 0) Then
                     DXSound.PlaySound(Me.Footstep1Sound, True, False, False, 0, 0, "", False)
                 Else
