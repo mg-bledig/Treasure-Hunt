@@ -1,6 +1,31 @@
 #### What's New
 On this page you'll find a list of all updates made to Treasure Hunt since it's open-source push on November 11, 2018. The Master branch incorporates all of the changes noted here; therefore, to get the latest version, either pull the latest Master branch or download its zip file.
 
+##### Unreleased — Windows bugfixes
+
+**Windows maintenance and accessibility improvements**
+
+The changes documented in this section were undertaken by Michael Bledig (GitHub: mg-bledig), with AI-assisted development using OpenAI's ChatGPT and Codex.
+
+These changes are part of an independently maintained fork of Treasure Hunt and are not attributed to the original developers.
+
+Full credit for the original game, its design, storyline, audio assets and original implementation remains with its respective creators and contributors.
+
+###### Fixed
+
+- **TH-01 — Missile destruction of mission objects.** Detonating a remote-controlled missile no longer erases essential map objects such as the control panel. Normal missile damage and destruction still work.
+- **TH-02 — Saved-game loading.** The game validates a save before replacing the active session, so invalid, incomplete, or corrupted saves cannot partially overwrite it. DirectSound resources are handled more safely during loading, and an audio failure in the load prompt no longer closes the game. The original save format is supported.
+- **TH-03 — Saved-game writing.** The game writes a complete temporary file before replacing a save slot. Failed writes protect the previous save, and the game cleans up temporary files after handled errors. The original save format and saving sounds remain, including the looped click and success announcement.
+- **Map boundary crash.** Fixed a longstanding crash when attempting to leave the playable map, including through a gap in a destroyed perimeter wall. Walking and swimming check destinations before moving, and targeting rejects off-map coordinates. Walls can still be destroyed and players can walk through openings within the map.
+
+###### Accessibility
+
+- **Audient boundary feedback.** The Audient now announces “You cannot go that way” when directional inspection reaches the map edge. Blind players can identify the boundary before attempting to move. Existing movement, inspection, and targeting cues are preserved.
+
+###### Documentation
+
+- **TH-12 — Remote-controlled missile movement delay.** The manual now explains that increasing the announced number slows the missile, decreasing it speeds the missile up, and zero gives maximum speed. Missile gameplay is unchanged.
+
 ##### 4.47 11/30/2018
 - The footstep sounds now have a higher volume and are no longer as quiet as they used to be ([#19](../../issues/19))
 - When the player presses ENTER on a sound in the "Learn Game Sounds" menu, their last position is retained and the game no longer returns to the top of the sounds menu ([#20](../../issues/20))
