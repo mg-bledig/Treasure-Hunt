@@ -2108,117 +2108,194 @@ Label_02E2:
             End Function
         End Class
 
-        Private Sub file_save_click()
+        Private Function file_save_click() As Boolean
+            Dim wasRunning As Boolean = Timer1.Enabled
+            disableGameLoop()
             Try
-                disableGameLoop()
-                Dim flag As Boolean
-                Dim flag2 As Boolean
-                Dim flag3 As Boolean
-                Dim num3 As Integer
-                Dim num4 As Integer
-                Dim str As String
-                Dim flag4 As Boolean
-                Me.FileName = ""
-                If (Not Me.IsFull Or Me.IsFightingLast) Then
-                    flag = True
-                    flag2 = False
-                    flag3 = False
-                    num3 = 0
-                    num4 = 0
-                    str = ""
-                    flag4 = False
-                    DXSound.PlaySound(Me.AccessDeniedSound, flag, flag2, flag3, num3, num4, str, flag4)
-                Else
-                    Me.NNumber.Stop()
-                    Me.NStop = False
-                    flag4 = False
-                    Me.NLS((DXSound.string_0 & "\nsavegame1.wav"), flag4)
-                    Me.FileName = Interaction.InputBox("slot (1-3):", "Save Game", "", -1, -1)
-                    If (Me.FileName <> "") Then
-                        If ((Conversion.Val(Me.FileName) > 0) And (Conversion.Val(Me.FileName) < 4)) Then
-                            Dim num As Integer
-                            Dim num2 As Integer
-                            FileSystem.FileOpen(1, (Addendums.FilePath & "\thsave" & Me.FileName & ".ths"), OpenMode.Output, OpenAccess.Default, OpenShare.Default, -1)
-                            Me.NNumber.Stop()
-                            flag4 = False
-                            Me.NLS((DXSound.string_0 & "\nsavegame2.wav"), flag4)
-                            flag4 = True
-                            flag3 = True
-                            flag2 = False
-                            num4 = 0
-                            num3 = 0
-                            str = ""
-                            flag = False
-                            DXSound.PlaySound(Me.ClickSound, flag4, flag3, flag2, num4, num3, str, flag)
-                            THConstVars.CannotDoKeydown = True
-                            FileSystem.WriteLine(1, New Object() {Me.IsFirstTimeLoading})
-                            Dim x As Integer = Me.x
-                            num = 1
-                            Do While (num <= x)
-                                Dim y As Integer = Me.y
-                                num2 = 1
-                                Do While (num2 <= y)
-                                    FileSystem.WriteLine(1, New Object() {Me.CGrid(num, num2)})
-                                    Application.DoEvents()
-                                    num2 = ((num2 + 1))
-                                Loop
-                                num = ((num + 1))
-                            Loop
-                            FileSystem.WriteLine(1, New Object() {Me.IsControling, Me.SControl, Me.WControl, Me.AControl})
-                            FileSystem.WriteLine(1, New Object() {Me.UnlimitedHealth, Me.UnlimitedBullets, Me.h, Me.x, Me.y, Me.Swrd, Me.Bullets, Me.Accuracy, Me.WinX, Me.WinY, Me.px, Me.py, Me.ch, Me.HasKey, Me.WorkedPanel, Me.Points, Me.bombs, Me.KeyX, Me.KeyY, Me.PanelX, Me.PanelY, Me.IsFightingLast, Me.HasKilledBrutus})
-                            FileSystem.WriteLine(1, New Object() {Me.WH, Me.MineX, Me.MineY, Me.BlewUpMineControl, Me.ALaser, Me.short_2, Me.short_3, Me.IsDoingGMissile, Me.GSpeed, Me.GFront, Me.IsInWater, Me.WDepth, Me.SubPX, Me.SubPY, Me.DoingReflector, Me.GX, Me.GY, Me.RCount})
-                            FileSystem.WriteLine(1, New Object() {Me.IsWaitingForMachine, Me.CMachine, Me.HasShutDownCard, Me.DisableTeleports, Me.NumAlert, Me.ChallNum, Me.ChallAmount, Me.WPos, Me.HasTurnedOffMachine, Me.HasBlownUpMachine, Me.MachineX, Me.MachineY, Me.ExitX, Me.ExitY, Me.EBomb, Me.IsEscapingFromBomb})
-                            FileSystem.WriteLine(1, New Object() {Me.HasMainKey, Me.HasKilledMouse, Me.HasKilledBrutus2, Me.SGen, THConstVars.Difficulty})
-                            Dim num7 As Integer = (Information.UBound(Me.Weapons, 1))
-                            num = 0
-                            Do While (num <= num7)
-                                FileSystem.WriteLine(1, New Object() {Me.Weapons(num)})
-                                num = ((num + 1))
-                            Loop
-                            Dim num8 As Integer = (Information.UBound(Me.challs, 1))
-                            num = 1
-                            Do While (num <= num8)
-                                FileSystem.WriteLine(1, New Object() {Me.challs(num).A, Me.challs(num).IsFighting, Me.challs(num).x, Me.challs(num).y, Me.challs(num).CSeconds, Me.challs(num).HSeconds, Me.challs(num).IsDeadValid, Me.challs(num).IsMaster, Me.challs(num).HasKey, Me.challs(num).HasFoundOnce, Me.challs(num).IsBeingControled, Me.challs(num).IsPoisoned, Me.challs(num).NumOfNeedles})
-                                Application.DoEvents()
-                                num = ((num + 1))
-                            Loop
-                            Dim num9 As Integer = Me.x
-                            num = 1
-                            Do While (num <= num9)
-                                Dim y As Integer = Me.y
-                                num2 = 1
-                                Do While (num2 <= y)
-                                    FileSystem.WriteLine(1, New Object() {Me.BGrid(num, num2)})
-                                    Application.DoEvents()
-                                    num2 = ((num2 + 1))
-                                Loop
-                                num = ((num + 1))
-                            Loop
-                            FileSystem.FileClose(New Integer() {1})
-                            Me.NNumber.Stop()
-                            flag4 = False
-                            Me.NLS((DXSound.string_0 & "\nsavegame3.wav"), flag4)
-                            THConstVars.CannotDoKeydown = False
-                            Me.ClickSound.Stop()
-                            Me.NStop = True
-                        Else
-                            Me.FileName = ""
-                            Me.NNumber.Stop()
-                            flag4 = False
-                            Me.NLS((DXSound.string_0 & "\nnotslot.wav"), flag4)
-                            Me.NStop = True
-                        End If
-                    Else
-                        Me.NNumber.Stop()
-                        Me.NStop = True
-                    End If
+                If Not Me.IsFull OrElse Me.IsFightingLast Then
+                    Try
+                        DXSound.PlaySound(Me.AccessDeniedSound, True, False)
+                    Catch ex As COMException
+                        Debug.WriteLine(ex)
+                    End Try
+                    Return False
                 End If
+
+                Dim slot As String
+                Using cue As New DXSound.LoadSoundBuffers
+                    Dim prompt As DirectSoundSecondaryBuffer8 = PlaySaveCue(cue, "nsavegame1.wav")
+                    Try
+                        slot = Interaction.InputBox("slot (1-3):", "Save Game", "", -1, -1)
+                    Finally
+                        StopSaveCue(prompt)
+                    End Try
+                End Using
+                If slot = "" Then Return False
+
+                Try
+                    Dim slotNumber As Double = Conversion.Val(slot)
+                    If slot.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 OrElse slotNumber <= 0 OrElse slotNumber >= 4 Then
+                        ShowSaveFailure("Enter a save slot from 1 to 3.")
+                        Return False
+                    End If
+                    Dim destination As String = Path.Combine(Addendums.FilePath, "thsave" & slot & ".ths")
+                    Using cue As New DXSound.LoadSoundBuffers
+                        Dim progress As DirectSoundSecondaryBuffer8 = PlaySaveCue(cue, "nsavegame2.wav")
+                        ' Own the loop so releasing it also ends playback if Stop fails.
+                        Dim click As DirectSoundSecondaryBuffer8 = Nothing
+                        Try
+                            Try
+                                click = cue.CreateFlat(DXSound.SoundPath & "\click.wav")
+                                DXSound.PlaySound(click, True, True)
+                            Catch ex As COMException
+                                Debug.WriteLine(ex)
+                            End Try
+                            WriteSaveTransaction(destination, AddressOf SerializeSave)
+                        Finally
+                            StopSaveCue(click)
+                            StopSaveCue(progress)
+                        End Try
+                    End Using
+                Catch ex As Exception When IsSaveFailure(ex)
+                    ShowSaveFailure("The saved game could not be written." & Environment.NewLine & ex.Message)
+                    Return False
+                End Try
+
+                Try
+                    Me.NLS(DXSound.string_0 & "\nsavegame3.wav", False)
+                    Me.NStop = True
+                Catch ex As COMException
+                    ' The save is already committed and remains successful if playback fails.
+                    Debug.WriteLine(ex)
+                End Try
+                Return True
             Finally
-                FileSystem.Reset()
-                If Not IsInMenu Then ' The menu will re-enable it's own game loop
-                    enableGameLoop()
+                Timer1.Enabled = wasRunning
+            End Try
+        End Function
+
+        Private Function PlaySaveCue(cue As DXSound.LoadSoundBuffers, name As String) As DirectSoundSecondaryBuffer8
+            Dim buffer As DirectSoundSecondaryBuffer8 = Nothing
+            Try
+                buffer = cue.Create(DXSound.string_0 & "\" & name, CONST_DSBCAPSFLAGS.DSBCAPS_CTRLFREQUENCY)
+                buffer.SetFrequency(Me.CurrentFreq)
+                DXSound.PlaySound(buffer, True, False)
+            Catch ex As COMException
+                Debug.WriteLine(ex)
+            End Try
+            Return buffer
+        End Function
+
+        Private Shared Sub StopSaveCue(buffer As DirectSoundSecondaryBuffer8)
+            If buffer Is Nothing Then Return
+            Try
+                buffer.Stop()
+            Catch ex As COMException
+                Debug.WriteLine(ex)
+            End Try
+        End Sub
+
+        Private Sub ShowSaveFailure(message As String)
+            MessageBox.Show(Me, message, "Save Game", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+        End Sub
+
+        Private Shared Function IsSaveFailure(ex As Exception) As Boolean
+            Return TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException OrElse
+                TypeOf ex Is System.Security.SecurityException OrElse TypeOf ex Is Win32Exception OrElse
+                TypeOf ex Is ArgumentException OrElse TypeOf ex Is OverflowException OrElse
+                TypeOf ex Is InvalidCastException OrElse TypeOf ex Is InvalidOperationException OrElse
+                TypeOf ex Is NullReferenceException OrElse TypeOf ex Is IndexOutOfRangeException
+        End Function
+
+        <DllImport("kernel32.dll", CharSet:=CharSet.Unicode, ExactSpelling:=True, SetLastError:=True)>
+        Private Shared Function MoveFileExW(existingPath As String, newPath As String, flags As Integer) As Boolean
+        End Function
+
+        Private Const MoveFileReplaceExisting As Integer = 1
+
+        Private Shared Sub WriteSaveTransaction(destination As String, serialize As Action(Of Integer))
+            Dim replacing As Boolean = File.Exists(destination)
+            Dim tempPath As String = Path.Combine(Path.GetDirectoryName(destination), ".treasure-hunt-" & Guid.NewGuid().ToString("N") & ".tmp")
+            Dim ownsTemporaryFile As Boolean = False
+            Try
+                Using reservation As New FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None)
+                    ownsTemporaryFile = True
+                End Using
+
+                Dim fileNumber As Integer = FileSystem.FreeFile()
+                FileSystem.FileOpen(fileNumber, tempPath, OpenMode.Output, OpenAccess.Write, OpenShare.LockReadWrite)
+                Try
+                    serialize(fileNumber)
+                Finally
+                    FileSystem.FileClose(fileNumber)
+                End Try
+
+                ' The legacy writer closes into the OS cache. Flush the completed file through that cache.
+                Using completed As New FileStream(tempPath, FileMode.Open, FileAccess.Write, FileShare.None)
+                    completed.Flush(True)
+                End Using
+
+                ' No cross-volume copy fallback. A newly occupied slot is left alone.
+                Dim flags As Integer = If(replacing, MoveFileReplaceExisting, 0)
+                If Not MoveFileExW(tempPath, destination, flags) Then
+                    Throw New Win32Exception(Marshal.GetLastWin32Error())
+                End If
+                ownsTemporaryFile = False
+            Finally
+                If ownsTemporaryFile Then
+                    Try
+                        File.Delete(tempPath)
+                    Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException OrElse
+                                               TypeOf ex Is System.Security.SecurityException
+                        Debug.WriteLine(ex)
+                    End Try
                 End If
             End Try
+        End Sub
+
+        Private Sub SerializeSave(fileNumber As Integer)
+            Dim num As Integer
+            Dim num2 As Integer
+            FileSystem.WriteLine(fileNumber, New Object() {Me.IsFirstTimeLoading})
+            Dim x As Integer = Me.x
+            num = 1
+            Do While (num <= x)
+                Dim y As Integer = Me.y
+                num2 = 1
+                Do While (num2 <= y)
+                    FileSystem.WriteLine(fileNumber, New Object() {Me.CGrid(num, num2)})
+                    num2 = ((num2 + 1))
+                Loop
+                num = ((num + 1))
+            Loop
+            FileSystem.WriteLine(fileNumber, New Object() {Me.IsControling, Me.SControl, Me.WControl, Me.AControl})
+            FileSystem.WriteLine(fileNumber, New Object() {Me.UnlimitedHealth, Me.UnlimitedBullets, Me.h, Me.x, Me.y, Me.Swrd, Me.Bullets, Me.Accuracy, Me.WinX, Me.WinY, Me.px, Me.py, Me.ch, Me.HasKey, Me.WorkedPanel, Me.Points, Me.bombs, Me.KeyX, Me.KeyY, Me.PanelX, Me.PanelY, Me.IsFightingLast, Me.HasKilledBrutus})
+            FileSystem.WriteLine(fileNumber, New Object() {Me.WH, Me.MineX, Me.MineY, Me.BlewUpMineControl, Me.ALaser, Me.short_2, Me.short_3, Me.IsDoingGMissile, Me.GSpeed, Me.GFront, Me.IsInWater, Me.WDepth, Me.SubPX, Me.SubPY, Me.DoingReflector, Me.GX, Me.GY, Me.RCount})
+            FileSystem.WriteLine(fileNumber, New Object() {Me.IsWaitingForMachine, Me.CMachine, Me.HasShutDownCard, Me.DisableTeleports, Me.NumAlert, Me.ChallNum, Me.ChallAmount, Me.WPos, Me.HasTurnedOffMachine, Me.HasBlownUpMachine, Me.MachineX, Me.MachineY, Me.ExitX, Me.ExitY, Me.EBomb, Me.IsEscapingFromBomb})
+            FileSystem.WriteLine(fileNumber, New Object() {Me.HasMainKey, Me.HasKilledMouse, Me.HasKilledBrutus2, Me.SGen, THConstVars.Difficulty})
+            Dim num7 As Integer = (Information.UBound(Me.Weapons, 1))
+            num = 0
+            Do While (num <= num7)
+                FileSystem.WriteLine(fileNumber, New Object() {Me.Weapons(num)})
+                num = ((num + 1))
+            Loop
+            Dim num8 As Integer = (Information.UBound(Me.challs, 1))
+            num = 1
+            Do While (num <= num8)
+                FileSystem.WriteLine(fileNumber, New Object() {Me.challs(num).A, Me.challs(num).IsFighting, Me.challs(num).x, Me.challs(num).y, Me.challs(num).CSeconds, Me.challs(num).HSeconds, Me.challs(num).IsDeadValid, Me.challs(num).IsMaster, Me.challs(num).HasKey, Me.challs(num).HasFoundOnce, Me.challs(num).IsBeingControled, Me.challs(num).IsPoisoned, Me.challs(num).NumOfNeedles})
+                num = ((num + 1))
+            Loop
+            Dim num9 As Integer = Me.x
+            num = 1
+            Do While (num <= num9)
+                Dim y As Integer = Me.y
+                num2 = 1
+                Do While (num2 <= y)
+                    FileSystem.WriteLine(fileNumber, New Object() {Me.BGrid(num, num2)})
+                    num2 = ((num2 + 1))
+                Loop
+                num = ((num + 1))
+            Loop
         End Sub
 
         Private Sub FindPassage(ByRef Optional OnlyDoPassage As Boolean = False)
@@ -3914,8 +3991,7 @@ Label_02E2:
                         If Not ResumeGame Then ' Don't let them save a game that hasn't even started.
                             Exit Select
                         End If
-                        Me.file_save_click()
-                        If Me.FileName <> "" Then
+                        If Me.file_save_click() Then
                             Exit Do
                         End If
                         Exit Select
@@ -6105,7 +6181,6 @@ Label_02E2:
         Private MenuPos As Integer
         Private IsInMenu As Boolean
         Public DefCaption As String
-        Private FileName As String
         Private HasBeenA As Boolean
         Private HasBeenB As Boolean
         Private HasBeenC As Boolean
