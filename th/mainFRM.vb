@@ -41,6 +41,7 @@ Namespace th
         ' It will also prevent the game from treating keys in this box as game actions.
         Private Sub disableGameLoop()
             Timer1.Enabled = False
+            SuspendMissileTiming()
         End Sub
 
         Private Sub enableGameLoop()
@@ -105,10 +106,12 @@ Namespace th
             If Me.IsInPauseState Then
                 Me.UnmuteSounds()
                 Me.IsInPauseState = False
+                SuspendMissileTiming()
                 THConstVars.CannotDoKeydown = False
             ElseIf Not THConstVars.CannotDoKeydown Then
                 Me.MuteSounds()
                 Me.IsInPauseState = True
+                SuspendMissileTiming()
                 THConstVars.CannotDoKeydown = True
                 DXSound.PlaySound(Me.GetSound, True, False, False, 0, 0, "", False)
             End If
@@ -1912,6 +1915,9 @@ Label_02E2:
             Me.short_2 = saved.short_2
             Me.short_3 = saved.short_3
             Me.IsDoingGMissile = saved.IsDoingGMissile
+            ' Legacy saves record the missile and its delay, but no partial movement interval.
+            missileElapsedTicks = 0
+            SuspendMissileTiming()
             Me.GSpeed = saved.GSpeed
             Me.GFront = saved.GFront
             Me.IsInWater = saved.IsInWater
@@ -2421,6 +2427,8 @@ Label_02E2:
                     Me.GY = Me.py
                     Me.GFront = 0
                     Me.GSpeed = 6
+                    missileElapsedTicks = 0
+                    missileLastTimestamp = Stopwatch.GetTimestamp()
                     Me.IsDoingGMissile = True
                 End If
             Else
@@ -2444,7 +2452,8 @@ Label_02E2:
                     Me.GSpeed = ((Me.GSpeed + 1))
                 End If
             End If
-            Me.GCount = 0
+            missileElapsedTicks = 0
+            missileLastTimestamp = Stopwatch.GetTimestamp()
             Dim gSpeed As Long = Me.GSpeed
             Me.VoiceNumber(gSpeed)
             Me.GSpeed = (gSpeed)
@@ -4270,10 +4279,10 @@ Label_02E2:
             Loop
         End Sub
 
-        Private Sub OMove_Tick()
+        Private Sub OMove_Tick(advanceMissile As Boolean)
             Me.SetC()
             Me.DoIfInWater()
-            Me.RemoteControlMissile()
+            If advanceMissile Then Me.RemoteControlMissile()
             Me.EndReflector()
             Me.TooCloseToMachine()
             Me.DoIfEscapingFromBomb()
@@ -4630,10 +4639,29 @@ Label_02E2:
             Me.EnableInFull()
         End Sub
 
+        Private Sub SuspendMissileTiming()
+            missileLastTimestamp = -1
+        End Sub
+
+        Private Function MissileStepIsDue(timestamp As Long) As Boolean
+            If missileLastTimestamp >= 0 Then
+                Dim elapsed As Long = timestamp - missileLastTimestamp
+                ' Treat a long gap as suspended play rather than making up missed movement.
+                If elapsed >= 0 AndAlso elapsed <= Stopwatch.Frequency * MaxMissileSampleMilliseconds \ 1000 Then
+                    missileElapsedTicks += elapsed
+                End If
+            End If
+            missileLastTimestamp = timestamp
+            If missileElapsedTicks < CLng(GSpeed) * Stopwatch.Frequency Then Return False
+
+            ' Start the next delay at this step. Never bank overdue steps.
+            missileElapsedTicks = 0
+            Return True
+        End Function
+
         Private Sub RemoteControlMissile()
             If Me.IsDoingGMissile Then
-                If (Me.GCount * frameTime >= (Me.GSpeed * 1000)) Then
-                    Me.GCount = 0
+                If MissileStepIsDue(Stopwatch.GetTimestamp()) Then
                     Me.Grid(Me.GX, Me.GY) = Me.BGrid(Me.GX, Me.GY)
                     If (Me.GFront = 0) Then
                         Me.GY = ((Me.GY + 1))
@@ -4698,8 +4726,6 @@ Label_02E2:
                             End If
                         End If
                     End If
-                Else
-                    Me.GCount = ((Me.GCount + 1))
                 End If
             End If
         End Sub
@@ -5115,13 +5141,18 @@ Label_02E2:
         End Sub
 
         Private Sub updateFrame()
+            ' Message pumping can dispatch nested frames. Only the outer frame advances the missile.
+            Dim advanceMissile As Boolean = Not missileFrameActive
+            missileFrameActive = True
             Try
                 System.Diagnostics.Debug.WriteLine("timer: before performaction")
                 performActions()
                 System.Diagnostics.Debug.WriteLine("timer: after performaction")
                 If ((Not ((THConstVars.CannotDoKeydown And Not Me.IsLaunchingControl) And Not Me.IsLaunchingNeedle) AndAlso Not Me.IsInPauseState)) Then
                     System.Diagnostics.Debug.WriteLine("timer: ok to execute oMove_tick")
-                    Me.OMove_Tick()
+                    Me.OMove_Tick(advanceMissile)
+                Else
+                    SuspendMissileTiming()
                 End If
                 frameTracker += 1
                 Select Case THConstVars.Difficulty
@@ -5153,6 +5184,8 @@ Label_02E2:
                 Me.CharDied(False) ' If char is dead, will play lose sound. Also responsible for low health notification
             Catch e As Exception
                 THConstVars.handleException(e, Timer1)
+            Finally
+                If advanceMissile Then missileFrameActive = False
             End Try
         End Sub
 
@@ -6142,7 +6175,10 @@ Label_02E2:
         Public short_1 As Integer
         Public RMissile As Integer
         Private GSpeed As Integer
-        Private GCount As Integer
+        Private Const MaxMissileSampleMilliseconds As Integer = 100
+        Private missileLastTimestamp As Long = -1
+        Private missileElapsedTicks As Long
+        Private missileFrameActive As Boolean
         Public Mine As Integer
         Private MineControl As Integer
         Private MineGuard As Integer
