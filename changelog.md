@@ -18,6 +18,16 @@ Full credit for the original game, its design, storyline, audio assets and origi
 - **TH-03 — Saved-game writing.** The game writes a complete temporary file before replacing a save slot. Failed writes protect the previous save, and the game cleans up temporary files after handled errors. The original save format and saving sounds remain, including the looped click and success announcement.
 - **Map boundary crash.** Fixed a longstanding crash when attempting to leave the playable map, including through a gap in a destroyed perimeter wall. Walking and swimming check destinations before moving, and targeting rejects off-map coordinates. Walls can still be destroyed and players can walk through openings within the map.
 
+**TH-04 — Remote-controlled missile timing (Stage 1)**
+
+- Corrected missile movement timing so positive delay settings correspond more accurately to elapsed seconds rather than Windows timer callback counts.
+- Preserved the original missile controls, default delay, maximum speed, movement mechanics and audio cues.
+- Prevented nested callbacks from advancing the missile multiple times.
+- Improved timing behaviour during pauses, menus and save/load operations.
+- Preserved compatibility with the original saved-game format.
+
+This first stage of TH-04 covers missile timing only. Other timing-dependent gameplay systems remain unchanged.
+
 ###### Accessibility
 
 - **Audient boundary feedback.** The Audient now announces “You cannot go that way” when directional inspection reaches the map edge. Blind players can identify the boundary before attempting to move. Existing movement, inspection, and targeting cues are preserved.
