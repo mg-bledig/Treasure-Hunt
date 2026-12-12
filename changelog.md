@@ -28,6 +28,13 @@ Full credit for the original game, its design, storyline, audio assets and origi
 
 This first stage of TH-04 covers missile timing only. Other timing-dependent gameplay systems remain unchanged.
 
+**TH-04 — Mission countdown timing (Stage 2)**
+
+- Corrected elapsed-time accounting for the cloning machine shutdown and final escape countdowns.
+- Preserved the original countdown values, mission transitions, beeps, alarm and recorded announcements.
+- Kept pauses from advancing the countdowns and prevented nested callbacks from counting time twice.
+- Preserved compatibility with the original saved-game format.
+
 ###### Accessibility
 
 - **Audient boundary feedback.** The Audient now announces “You cannot go that way” when directional inspection reaches the map edge. Blind players can identify the boundary before attempting to move. Existing movement, inspection, and targeting cues are preserved.
