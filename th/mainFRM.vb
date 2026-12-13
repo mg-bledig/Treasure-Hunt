@@ -2979,16 +2979,19 @@ Label_02E2:
         End Sub
 
         Public Sub HarmChall(ByRef amount As Integer, ByVal Optional x As Integer = 0, ByVal Optional y As Integer = 0)
+            If Me.challs Is Nothing Then Return
+
             If ((x = 0) And (y = 0)) Then
                 x = Me.px
                 y = Me.py
             End If
-            Dim challAmount As Integer = Me.ChallAmount
+            Dim challAmount As Integer = Math.Min(Me.ChallAmount, Me.challs.GetUpperBound(0))
             Dim i As Integer = 1
             Do While (i <= challAmount)
-                If (((Me.challs(i).x = x) And (Me.challs(i).y = y)) And (i <> Me.WControl)) Then
-                    Me.challs(i).ChallHit(amount)
-                    If (Me.challs(i).A > 0) Then
+                Dim guard As chall = Me.challs(i)
+                If guard IsNot Nothing AndAlso guard.x = x AndAlso guard.y = y AndAlso i <> Me.WControl Then
+                    guard.ChallHit(amount)
+                    If guard.A > 0 Then
                         Exit Do
                     End If
                 End If
@@ -4573,9 +4576,21 @@ Label_02E2:
             End If
         End Sub
 
+        Private Function FindNeedleTarget(column As Integer, row As Integer) As chall
+            If Not Me.IsChall(column, row) OrElse Me.challs Is Nothing Then Return Nothing
+
+            For index As Integer = 1 To Math.Min(Me.ChallAmount, Me.challs.GetUpperBound(0))
+                Dim guard As chall = Me.challs(index)
+                If guard IsNot Nothing AndAlso guard.A > 0 AndAlso Not guard.IsDeadValid AndAlso
+                    guard.x = column AndAlso guard.y = row Then
+                    Return guard
+                End If
+            Next
+            Return Nothing
+        End Function
+
         Private Sub ProjectNeedle()
             If Me.IsLaunchingNeedle Then
-                Dim num4 As Integer
                 If (needleTracker * frameTime >= 100) Then
                     needleTracker = 0
                     If (Me.DisNeedle > 10) Then
@@ -4588,29 +4603,26 @@ Label_02E2:
                             Me.IsLaunchingNeedle = False
                             Me.NeedleLaunchSound.Stop()
                         Else
-                            cY = ((Me.py + Me.DisNeedle))
-                            If Me.IsChall(Me.px, cY) Then
-                                cY = ((Me.py + Me.DisNeedle))
-                                Dim challID As Integer = Me.GetChallID(Me.px, cY)
+                            Dim guard As chall = FindNeedleTarget(Me.px, cY)
+                            If guard IsNot Nothing Then
                                 Me.IsLaunchingNeedle = False
                                 Me.NeedleLaunchSound.Stop()
                                 Dim bCloseFirst As Boolean = True
                                 Dim bLoopSound As Boolean = False
                                 Dim performEffects As Boolean = False
-                                cY = 0
+                                Dim soundX As Integer = 0
                                 Dim y As Integer = 0
                                 Dim dVolume As String = ""
                                 Dim waitTillDone As Boolean = False
-                                DXSound.PlaySound(Me.NeedleHitSound, bCloseFirst, bLoopSound, performEffects, cY, y, dVolume, waitTillDone)
-                                Me.challs(challID).IsPoisoned = True
-                                If Not Me.challs(challID).IsMaster Then
-                                    num4 = challID
-                                    Me.challs(num4).NumOfNeedles = ((Me.challs(num4).NumOfNeedles + 1))
+                                DXSound.PlaySound(Me.NeedleHitSound, bCloseFirst, bLoopSound, performEffects, soundX, y, dVolume, waitTillDone)
+                                guard.IsPoisoned = True
+                                If Not guard.IsMaster Then
+                                    guard.NumOfNeedles += 1
                                 Else
-                                    Me.challs(challID).NumOfNeedles = 1
+                                    guard.NumOfNeedles = 1
                                 End If
                                 y = 5
-                                Me.HarmChall(y, Me.px, ((Me.py + Me.DisNeedle)))
+                                Me.HarmChall(y, Me.px, cY)
                                 THConstVars.CannotDoKeydown = False
                             Else
                                 Me.DisNeedle = ((Me.DisNeedle + 1))
