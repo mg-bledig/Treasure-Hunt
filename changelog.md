@@ -13,6 +13,8 @@ Full credit for the original game, its design, storyline, audio assets and origi
 
 ###### Fixed
 
+- **Poison needle crash.** Fixed a NullReferenceException by validating the guard before applying poison or damage. Existing needle movement and audio cues are preserved. Munawar Bijani documented the original crash on 2 December 2018 in [upstream issue #21](https://github.com/munawarb/Treasure-Hunt/issues/21).
+
 - **TH-01 — Missile destruction of mission objects.** Detonating a remote-controlled missile no longer erases essential map objects such as the control panel. Normal missile damage and destruction still work.
 - **TH-02 — Saved-game loading.** The game validates a save before replacing the active session, so invalid, incomplete, or corrupted saves cannot partially overwrite it. DirectSound resources are handled more safely during loading, and an audio failure in the load prompt no longer closes the game. The original save format is supported.
 - **TH-03 — Saved-game writing.** The game writes a complete temporary file before replacing a save slot. Failed writes protect the previous save, and the game cleans up temporary files after handled errors. The original save format and saving sounds remain, including the looped click and success announcement.
