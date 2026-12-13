@@ -17,6 +17,7 @@ Full credit for the original game, its design, storyline, audio assets and origi
 
 - **TH-01 — Missile destruction of mission objects.** Detonating a remote-controlled missile no longer erases essential map objects such as the control panel. Normal missile damage and destruction still work.
 - **TH-02 — Saved-game loading.** The game validates a save before replacing the active session, so invalid, incomplete, or corrupted saves cannot partially overwrite it. DirectSound resources are handled more safely during loading, and an audio failure in the load prompt no longer closes the game. The original save format is supported.
+- **TH-02 — Legacy guard record compatibility.** Saved games can load when a defeated, inactive guard is recorded at the map's unused origin. The game preserves that record and continues to reject invalid positions for active guards and negative guard delays.
 - **TH-03 — Saved-game writing.** The game writes a complete temporary file before replacing a save slot. Failed writes protect the previous save, and the game cleans up temporary files after handled errors. The original save format and saving sounds remain, including the looped click and success announcement.
 - **Map boundary crash.** Fixed a longstanding crash when attempting to leave the playable map, including through a gap in a destroyed perimeter wall. Walking and swimming check destinations before moving, and targeting rejects off-map coordinates. Walls can still be destroyed and players can walk through openings within the map.
 
