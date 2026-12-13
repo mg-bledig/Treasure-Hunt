@@ -1775,7 +1775,16 @@ Label_02E2:
                     Dim hitDelay As Integer = reader.ReadInteger()
                     Dim dead As Boolean = reader.ReadBoolean()
                     Dim master As Boolean = reader.ReadBoolean()
-                    If Not IsMapPosition(guardX, guardY) OrElse moveDelay < 0 OrElse hitDelay < 0 Then
+                    Dim hasKey As Boolean = reader.ReadBoolean()
+                    Dim hasFoundOnce As Boolean = reader.ReadBoolean()
+                    Dim controlled As Boolean = reader.ReadBoolean()
+                    Dim poisoned As Boolean = reader.ReadBoolean()
+                    ' A finalized dead guard can remain in the legacy map's (0, 0) padding.
+                    Dim inactiveAtOrigin As Boolean = guardX = 0 AndAlso guardY = 0 AndAlso
+                        dead AndAlso health <= 0 AndAlso Not fighting AndAlso Not master AndAlso
+                        Not controlled AndAlso saved.WControl <> index
+                    If (Not IsMapPosition(guardX, guardY) AndAlso Not inactiveAtOrigin) OrElse
+                        moveDelay < 0 OrElse hitDelay < 0 Then
                         Throw New InvalidDataException("The save contains an invalid guard position or delay.")
                     End If
 
@@ -1787,10 +1796,10 @@ Label_02E2:
                     guard.InitializeState(guardX, guardY, index, health, moveDelay, hitDelay, dead)
                     guard.IsFighting = fighting
                     guard.IsMaster = master
-                    guard.HasKey = reader.ReadBoolean()
-                    guard.HasFoundOnce = reader.ReadBoolean()
-                    guard.IsBeingControled = reader.ReadBoolean()
-                    guard.IsPoisoned = reader.ReadBoolean()
+                    guard.HasKey = hasKey
+                    guard.HasFoundOnce = hasFoundOnce
+                    guard.IsBeingControled = controlled
+                    guard.IsPoisoned = poisoned
                     ' Keep the original loader's Boolean conversion of the saved needle count.
                     Dim needleFlag As Boolean = reader.ReadNeedleFlag()
                     guard.NumOfNeedles = -(needleFlag > False)
