@@ -1540,15 +1540,25 @@ Label_02E2:
             End If
         End Sub
 
-        Private Sub EndReflector()
-            If Me.DoingReflector Then
-                If (Me.reflectorTime * frameTime >= 30000) Then
-                    Me.DoingReflector = False
-                    Me.ReflectorSound.Stop()
-                Else
-                    Me.reflectorTime += 1
+        Private Sub EndReflector(timestamp As Long)
+            If Not Me.DoingReflector Then Return
+
+            If reflectorLastTimestamp.HasValue Then
+                Dim elapsed As Long = timestamp - reflectorLastTimestamp.Value
+                If elapsed >= 0 AndAlso elapsed <= Stopwatch.Frequency * ReflectorStallMilliseconds \ 1000 Then
+                    reflectorElapsedTicks += elapsed
                 End If
             End If
+            reflectorLastTimestamp = timestamp
+            If reflectorElapsedTicks < Stopwatch.Frequency * ReflectorDurationSeconds Then Return
+
+            Me.DoingReflector = False
+            Me.ReflectorSound.Stop()
+        End Sub
+
+        Private Sub ResetReflectorTiming()
+            reflectorElapsedTicks = 0
+            reflectorLastTimestamp = Nothing
         End Sub
 
         Private Sub ExitGame()
@@ -1927,6 +1937,8 @@ Label_02E2:
             Me.SubPX = saved.SubPX
             Me.SubPY = saved.SubPY
             Me.DoingReflector = saved.DoingReflector
+            ' Legacy saves retain the active flag but contain no elapsed reflector time.
+            ResetReflectorTiming()
             Me.GX = saved.GX
             Me.GY = saved.GY
             Me.RCount = saved.RCount
@@ -3169,6 +3181,7 @@ Label_02E2:
             Me.SubPX = 0
             Me.SubPY = 0
             Me.DoingReflector = False
+            ResetReflectorTiming()
             Me.IsWaitingForMachine = False
             Me.CMachine = 180
             machineCountdown = Nothing
@@ -4295,7 +4308,7 @@ Label_02E2:
             Me.SetC()
             Me.DoIfInWater()
             If advanceElapsedTimers Then Me.RemoteControlMissile()
-            Me.EndReflector()
+            If advanceElapsedTimers Then Me.EndReflector(Stopwatch.GetTimestamp())
             Me.TooCloseToMachine()
             If advanceElapsedTimers Then
                 ' A projectile can keep gameplay updates enabled during a key lock.
@@ -4669,9 +4682,10 @@ Label_02E2:
             Me.EnableInFull()
         End Sub
 
-        Private Sub SuspendElapsedTiming()
+        Private Sub SuspendElapsedTiming(Optional suspendReflector As Boolean = True)
             SuspendMissileTiming()
             SuspendMissionCountdowns()
+            If suspendReflector Then reflectorLastTimestamp = Nothing
         End Sub
 
         Private Sub SuspendMissionCountdowns()
@@ -5217,7 +5231,7 @@ Label_02E2:
                     System.Diagnostics.Debug.WriteLine("timer: ok to execute oMove_tick")
                     Me.OMove_Tick(advanceElapsedTimers)
                 Else
-                    SuspendElapsedTiming()
+                    SuspendElapsedTiming(advanceElapsedTimers)
                 End If
                 frameTracker += 1
                 Select Case THConstVars.Difficulty
@@ -5665,7 +5679,7 @@ Label_02E2:
                 If Not Me.UnlimitedBullets Then
                     Me.short_3 = ((Me.short_3 - 1))
                 End If
-                Me.reflectorTime = 0
+                ResetReflectorTiming()
                 Me.DoingReflector = True
                 Dim bCloseFirst As Boolean = True
                 Dim bLoopSound As Boolean = True
@@ -6325,7 +6339,11 @@ Label_02E2:
         Private lastProgress As Integer
         Private totalSize As Integer = 99047691
         Friend WithEvents Timer1 As Timer
-        Private reflectorTime As Integer
+        ' The old nominal 30-second counter lasted about 47.5 seconds with native timer delivery.
+        Private Const ReflectorDurationSeconds As Integer = 48
+        Private Const ReflectorStallMilliseconds As Integer = 250
+        Private reflectorElapsedTicks As Long
+        Private reflectorLastTimestamp As Long?
         Private frameTracker As Integer = 0
         Private maxDepth As Integer = 30
         Private waterTracker As Integer
