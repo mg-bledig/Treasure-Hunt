@@ -969,14 +969,7 @@ Label_02E2:
                 flag3 = False
                 DXSound.PlaySound(Me.AlarmSound, flag6, flag5, flag4, num3, num2, str3, flag3)
                 Me.DetectRange = 3
-                Me.HowMany = 15
-                Dim num4 As Integer = (Information.UBound(Me.challs, 1))
-                Dim i As Integer = 1
-                Do While (i <= num4)
-                    Me.GoFight(i)
-                    i = ((i + 1))
-                Loop
-                Me.HowManyNum = 0
+                RecruitGuards(15)
             End If
         End Sub
 
@@ -1290,15 +1283,7 @@ Label_02E2:
                         str = ""
                         flag = False
                         DXSound.PlaySound(Me.DisChestSound, flag4, flag3, flag2, num2, num, str, flag)
-                        Me.HowMany = 15
-                        Dim num5 As Integer = (Information.UBound(Me.challs, 1))
-                        Dim i As Integer = 1
-                        Do While (i <= num5)
-                            Me.GoFight(i)
-                            Application.DoEvents()
-                            i = ((i + 1))
-                        Loop
-                        Me.HowManyNum = 0
+                        RecruitGuards(15, yieldAfterCandidate:=True)
                     End If
                 ElseIf (num4 = Me.ControlPanel) Then
                     flag4 = False
@@ -2951,51 +2936,122 @@ Label_02E2:
             End If
         End Sub
 
-        Public Sub GoFight(ByRef Optional i As Integer = 0)
-            If ((Not i = 5) AndAlso ((Me.HowManyNum < Me.HowMany) AndAlso (Me.challs(i).A > 0))) Then
-                Dim flag As Boolean
-                Me.HowManyNum = ((Me.HowManyNum + 1))
-                Dim thing As Integer = (Math.Round(Conversion.Val(Conversions.ToString(CInt(Me.BGrid(Me.challs(i).x, Me.challs(i).y))))))
-                Me.ThingReplace(Me.challs(i).x, Me.challs(i).y, thing)
-                Select Case (1.0! + Conversion.Int(CSng((4.0! * VBMath.Rnd))))
-                    Case 1.0!
-                        thing = ((Me.px - 1))
-                        If Not Me.GetChallBlock(thing, Me.py) Then
-                            Me.challs(i).x = ((Me.px - 1))
-                            Me.challs(i).y = Me.py
-                            flag = True
+        Private NotInheritable Class RecruitmentWave
+            Public ReadOnly Quota As Integer
+            Public ReadOnly LastIndex As Integer
+            Public ReadOnly Caller As chall
+            Public ReadOnly YieldAfterCandidate As Boolean
+            Public NextIndex As Integer = 1
+            Public Recruited As Integer
+            Public CandidateInProgress As Boolean
+
+            Public Sub New(quota As Integer, lastIndex As Integer, caller As chall, yieldAfterCandidate As Boolean)
+                Me.Quota = quota
+                Me.LastIndex = lastIndex
+                Me.Caller = caller
+                Me.YieldAfterCandidate = yieldAfterCandidate
+            End Sub
+        End Class
+
+        Friend Sub RecruitGuards(quota As Integer, Optional caller As chall = Nothing,
+                                 Optional yieldAfterCandidate As Boolean = False)
+            ' Preserve depth-first execution: a child wave and its caller's attack finish
+            ' before the parent pumps messages or advances its cursor.
+            ' Only combat can add a child, and another request needs the alert latch
+            ' to be rearmed by a death or disengagement. No work is deferred to later frames.
+            If recruitmentDispatchActive Then Throw New InvalidOperationException("Reentrant guard recruitment dispatch.")
+
+            recruitmentDispatchActive = True
+            Try
+                Dim pending As New Stack(Of RecruitmentWave)
+                PushRecruitmentWave(pending, quota, caller, yieldAfterCandidate)
+                While pending.Count > 0
+                    Dim wave As RecruitmentWave = pending.Peek()
+                    If wave.CandidateInProgress Then
+                        wave.CandidateInProgress = False
+                        If wave.YieldAfterCandidate Then Application.DoEvents()
+                    End If
+                    If wave.NextIndex > wave.LastIndex Then
+                        pending.Pop()
+                        If wave.Caller IsNot Nothing Then wave.Caller.FinishAttack()
+                        Continue While
+                    End If
+
+                    Dim index As Integer = wave.NextIndex
+                    wave.NextIndex += 1
+                    wave.CandidateInProgress = True
+                    If index = 5 OrElse wave.Recruited >= wave.Quota Then Continue While
+
+                    Dim guard As chall = Me.challs(index)
+                    If guard.A <= 0 Then Continue While
+
+                    wave.Recruited += 1
+                    MoveReinforcement(guard)
+                    If guard.AdvanceActivation() Then
+                        Dim childQuota As Integer = guard.BeginAttack()
+                        If childQuota > 0 Then
+                            PushRecruitmentWave(pending, childQuota, guard, True)
+                        Else
+                            guard.FinishAttack()
                         End If
-                        Exit Select
-                    Case 2.0!
-                        thing = ((Me.px + 1))
-                        If Not Me.GetChallBlock(thing, Me.py) Then
-                            Me.challs(i).x = ((Me.px + 1))
-                            Me.challs(i).y = Me.py
-                            flag = True
-                        End If
-                        Exit Select
-                    Case 3.0!
-                        thing = ((Me.py - 1))
-                        If Not Me.GetChallBlock(Me.px, thing) Then
-                            Me.challs(i).x = Me.px
-                            Me.challs(i).y = ((Me.py - 1))
-                            flag = True
-                        End If
-                        Exit Select
-                    Case 4.0!
-                        thing = ((Me.py + 1))
-                        If Not Me.GetChallBlock(Me.px, thing) Then
-                            Me.challs(i).x = Me.px
-                            Me.challs(i).y = ((Me.py + 1))
-                            flag = True
-                        End If
-                        Exit Select
-                End Select
-                If Not flag Then
-                    Me.challs(i).x = Me.px
-                    Me.challs(i).y = Me.py
-                End If
-                Me.challs(i).Activate()
+                    End If
+                End While
+            Finally
+                recruitmentDispatchActive = False
+            End Try
+        End Sub
+
+        Private Sub PushRecruitmentWave(pending As Stack(Of RecruitmentWave), quota As Integer,
+                                        caller As chall, yieldAfterCandidate As Boolean)
+            Dim lastIndex As Integer = If(caller Is Nothing, Me.challs.GetUpperBound(0), Me.ChallAmount)
+            pending.Push(New RecruitmentWave(quota, lastIndex, caller, If(caller Is Nothing, yieldAfterCandidate, True)))
+            If caller IsNot Nothing Then
+                Me.HasCalledMore = True
+                caller.PlayRecruitmentCues()
+            End If
+        End Sub
+
+        Private Sub MoveReinforcement(guard As chall)
+            Dim flag As Boolean
+            Dim thing As Integer = (Math.Round(Conversion.Val(Conversions.ToString(CInt(Me.BGrid(guard.x, guard.y))))))
+            Me.ThingReplace(guard.x, guard.y, thing)
+            Select Case (1.0! + Conversion.Int(CSng((4.0! * VBMath.Rnd))))
+                Case 1.0!
+                    thing = ((Me.px - 1))
+                    If Not Me.GetChallBlock(thing, Me.py) Then
+                        guard.x = ((Me.px - 1))
+                        guard.y = Me.py
+                        flag = True
+                    End If
+                    Exit Select
+                Case 2.0!
+                    thing = ((Me.px + 1))
+                    If Not Me.GetChallBlock(thing, Me.py) Then
+                        guard.x = ((Me.px + 1))
+                        guard.y = Me.py
+                        flag = True
+                    End If
+                    Exit Select
+                Case 3.0!
+                    thing = ((Me.py - 1))
+                    If Not Me.GetChallBlock(Me.px, thing) Then
+                        guard.x = Me.px
+                        guard.y = ((Me.py - 1))
+                        flag = True
+                    End If
+                    Exit Select
+                Case 4.0!
+                    thing = ((Me.py + 1))
+                    If Not Me.GetChallBlock(Me.px, thing) Then
+                        guard.x = Me.px
+                        guard.y = ((Me.py + 1))
+                        flag = True
+                    End If
+                    Exit Select
+            End Select
+            If Not flag Then
+                guard.x = Me.px
+                guard.y = Me.py
             End If
         End Sub
 
@@ -6223,8 +6279,7 @@ Label_02E2:
         Public UnlimitedHealth As Boolean
         Public UnlimitedBullets As Boolean
         Public AppVersion As String
-        Public HowMany As Integer
-        Public HowManyNum As Integer
+        Private recruitmentDispatchActive As Boolean
         Public IsFightingLast As Boolean
         Public RBomb As Integer
         Public IsFull As Boolean

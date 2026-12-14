@@ -48,6 +48,12 @@ This first stage of TH-04 covers missile timing only. Other timing-dependent gam
 - Prevented nested timer callbacks from running gameplay while an update is already in progress. The game still processes Windows messages for audio, speech, menus, and dialogs.
 - The cause of the original stack-overflow incident remains unconfirmed, and this correction has not been shown to resolve that specific crash.
 
+**TH05-B — Guard recruitment stability**
+
+- Each reinforcement wave now tracks its own quota, so one wave can no longer interfere with another.
+- The game processes guard recruitment iteratively in the original depth-first order, eliminating synchronous recruitment recursion while preserving the original reinforcement quotas, combat mechanics and audio sequencing.
+- Whether these stability corrections resolve the original stack-overflow incident remains unconfirmed.
+
 ###### Accessibility
 
 - **Audient boundary feedback.** The Audient now announces “You cannot go that way” when directional inspection reaches the map edge. Blind players can identify the boundary before attempting to move. Existing movement, inspection, and targeting cues are preserved.

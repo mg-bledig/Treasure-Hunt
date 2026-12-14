@@ -8,6 +8,11 @@ Namespace th
     Friend Class chall
         ' Methods
         Public Sub Activate()
+            If AdvanceActivation() Then hit()
+        End Sub
+
+        ' A recruited guard can suspend its attack while a child wave runs.
+        Friend Function AdvanceActivation() As Boolean
             Dim flag4 As Boolean
             If (THF.F.IsFightingLast Or (THF.F.NumAlert = 0)) Then
                 THF.F.DuelSound.Stop()
@@ -43,14 +48,14 @@ Namespace th
                     If Me.ScanForChar(THF.F.DetectRange) Then
                         If (Me.TCount >= Me.HSeconds) Then
                             Me.TCount = 0
-                            Me.hit()
+                            Return True
                         Else
                             Me.TCount = ((Me.TCount + 1))
                         End If
                     ElseIf (Me.SCount >= Me.CSeconds) Then
                         Me.SCount = 0
                         If (Me.method_0 = 2) Then
-                            Me.hit()
+                            Return True
                         Else
                             Me.Move()
                         End If
@@ -65,7 +70,8 @@ Namespace th
                     Me.UnloadSounds()
                 End If
             End If
-        End Sub
+            Return False
+        End Function
 
         Public Sub ChallDied()
             If Not Me.IsDeadValid Then
@@ -513,8 +519,16 @@ Namespace th
         End Sub
 
         Private Sub hit()
+            Dim quota As Integer = BeginAttack()
+            If quota > 0 Then
+                THF.F.RecruitGuards(quota, Me)
+            Else
+                FinishAttack()
+            End If
+        End Sub
+
+        Friend Function BeginAttack() As Integer
             Dim num4 As Integer
-            Dim str As String
             Me.LoadSounds()
 
             If Not Me.IsBeingControled Then
@@ -567,53 +581,55 @@ Namespace th
                             DXSound.smethod_1(THF.F.CaughtSound, True, False, Me.x, Me.y, num4)
                         End If
                         If (Not THF.F.HasCalledMore AndAlso (((((1.0! + Conversion.Int(CSng((2.0! * VBMath.Rnd)))) = 2.0!) Or (THConstVars.Difficulty = 3.0!)) Or (THConstVars.Difficulty = 4.0!)) Or Me.HasFoundOnce)) Then
-                            If ((1.0! + Conversion.Int(CSng((2.0! * VBMath.Rnd)))) = 2.0!) Then
-                                str = "r17.wav"
-                                Dim rWait As Boolean = False
-                                DXSound.Radio(str, rWait)
-                            End If
-                            THF.F.HowMany = (Math.Round(CDbl((2.0! * THConstVars.Difficulty))))
-                            If Not Me.HasFoundOnce Then
-                                Select Case (1.0! + Conversion.Int(CSng((4.0! * VBMath.Rnd))))
-                                    Case 1.0!
-                                        Me.Caught1Sound = DXSound.smethod_0((DXSound.SoundPath & "\caught1.wav"), 2.0!, 30)
-                                        num4 = 0
-                                        DXSound.smethod_1(Me.Caught1Sound, True, False, Me.x, Me.y, num4)
-                                        Exit Select
-                                    Case 2.0!
-                                        Me.Caught2Sound = DXSound.smethod_0((DXSound.SoundPath & "\caught2.wav"), 2.0!, 30)
-                                        num4 = 0
-                                        DXSound.smethod_1(Me.Caught2Sound, True, False, Me.x, Me.y, num4)
-                                        Exit Select
-                                    Case 3.0!
-                                        Me.Caught3Sound = DXSound.smethod_0((DXSound.SoundPath & "\caught3.wav"), 2.0!, 30)
-                                        num4 = 0
-                                        DXSound.smethod_1(Me.Caught3Sound, True, False, Me.x, Me.y, num4)
-                                        Exit Select
-                                    Case 4.0!
-                                        Me.Caught4Sound = DXSound.smethod_0((DXSound.SoundPath & "\caught4.wav"), 2.0!, 30)
-                                        num4 = 0
-                                        DXSound.smethod_1(Me.Caught4Sound, True, False, Me.x, Me.y, num4)
-                                        Exit Select
-                                End Select
-                            Else
-                                Me.Caught5Sound = DXSound.smethod_0((DXSound.SoundPath & "\caught5.wav"), 2.0!, 30)
-                                num4 = 0
-                                DXSound.smethod_1(Me.Caught5Sound, True, False, Me.x, Me.y, num4)
-                            End If
-                            THF.F.HasCalledMore = True
-                            Dim challAmount As Integer = THF.F.ChallAmount
-                            Dim i As Integer = 1
-                            Do While (i <= challAmount)
-                                THF.F.GoFight(i)
-                                Application.DoEvents()
-                                i = ((i + 1))
-                            Loop
-                            THF.F.HowManyNum = 0
+                            Return CInt(Math.Round(2.0! * THConstVars.Difficulty))
                         End If
                     End If
                 End If
             End If
+            Return 0
+        End Function
+
+        Friend Sub PlayRecruitmentCues()
+            Dim num4 As Integer
+            Dim str As String
+            If ((1.0! + Conversion.Int(CSng((2.0! * VBMath.Rnd)))) = 2.0!) Then
+                str = "r17.wav"
+                Dim rWait As Boolean = False
+                DXSound.Radio(str, rWait)
+            End If
+            If Not Me.HasFoundOnce Then
+                Select Case (1.0! + Conversion.Int(CSng((4.0! * VBMath.Rnd))))
+                    Case 1.0!
+                        Me.Caught1Sound = DXSound.smethod_0((DXSound.SoundPath & "\caught1.wav"), 2.0!, 30)
+                        num4 = 0
+                        DXSound.smethod_1(Me.Caught1Sound, True, False, Me.x, Me.y, num4)
+                        Exit Select
+                    Case 2.0!
+                        Me.Caught2Sound = DXSound.smethod_0((DXSound.SoundPath & "\caught2.wav"), 2.0!, 30)
+                        num4 = 0
+                        DXSound.smethod_1(Me.Caught2Sound, True, False, Me.x, Me.y, num4)
+                        Exit Select
+                    Case 3.0!
+                        Me.Caught3Sound = DXSound.smethod_0((DXSound.SoundPath & "\caught3.wav"), 2.0!, 30)
+                        num4 = 0
+                        DXSound.smethod_1(Me.Caught3Sound, True, False, Me.x, Me.y, num4)
+                        Exit Select
+                    Case 4.0!
+                        Me.Caught4Sound = DXSound.smethod_0((DXSound.SoundPath & "\caught4.wav"), 2.0!, 30)
+                        num4 = 0
+                        DXSound.smethod_1(Me.Caught4Sound, True, False, Me.x, Me.y, num4)
+                        Exit Select
+                End Select
+            Else
+                Me.Caught5Sound = DXSound.smethod_0((DXSound.SoundPath & "\caught5.wav"), 2.0!, 30)
+                num4 = 0
+                DXSound.smethod_1(Me.Caught5Sound, True, False, Me.x, Me.y, num4)
+            End If
+        End Sub
+
+        Friend Sub FinishAttack()
+            Dim num4 As Integer
+            Dim str As String
             If (Me.IsFighting Or Me.IsBeingControled) Then
                 Dim num As Integer
                 THF.F.ChallNum = Me.PosNum
