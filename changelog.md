@@ -43,6 +43,11 @@ This first stage of TH-04 covers missile timing only. Other timing-dependent gam
 - The reflector now lasts 48 seconds of eligible gameplay time, close to the measured duration with the previous Windows timer.
 - Preserved reflector charges, activation and hit sounds, and the existing loop ending. Loading a save with an active reflector starts a fresh interval while keeping the original save format.
 
+**TH05-A — Gameplay frame stability**
+
+- Prevented nested timer callbacks from running gameplay while an update is already in progress. The game still processes Windows messages for audio, speech, menus, and dialogs.
+- The cause of the original stack-overflow incident remains unconfirmed, and this correction has not been shown to resolve that specific crash.
+
 ###### Accessibility
 
 - **Audient boundary feedback.** The Audient now announces “You cannot go that way” when directional inspection reaches the map edge. Blind players can identify the boundary before attempting to move. Existing movement, inspection, and targeting cues are preserved.

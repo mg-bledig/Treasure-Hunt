@@ -4304,22 +4304,20 @@ Label_02E2:
             Loop
         End Sub
 
-        Private Sub OMove_Tick(advanceElapsedTimers As Boolean)
+        Private Sub OMove_Tick()
             Me.SetC()
             Me.DoIfInWater()
-            If advanceElapsedTimers Then Me.RemoteControlMissile()
-            If advanceElapsedTimers Then Me.EndReflector(Stopwatch.GetTimestamp())
+            Me.RemoteControlMissile()
+            Me.EndReflector(Stopwatch.GetTimestamp())
             Me.TooCloseToMachine()
-            If advanceElapsedTimers Then
-                ' A projectile can keep gameplay updates enabled during a key lock.
-                ' Mission time still pauses during the locked transition.
-                If THConstVars.CannotDoKeydown Then
-                    SuspendMissionCountdowns()
-                Else
-                    Dim timestamp As Long = Stopwatch.GetTimestamp()
-                    Me.DoIfEscapingFromBomb(timestamp)
-                    Me.CountdownMachine(timestamp)
-                End If
+            ' A projectile can keep gameplay updates enabled during a key lock.
+            ' Mission time still pauses during the locked transition.
+            If THConstVars.CannotDoKeydown Then
+                SuspendMissionCountdowns()
+            Else
+                Dim timestamp As Long = Stopwatch.GetTimestamp()
+                Me.DoIfEscapingFromBomb(timestamp)
+                Me.CountdownMachine(timestamp)
             End If
             Me.GenHealth()
             Me.TargetBeep()
@@ -4682,10 +4680,10 @@ Label_02E2:
             Me.EnableInFull()
         End Sub
 
-        Private Sub SuspendElapsedTiming(Optional suspendReflector As Boolean = True)
+        Private Sub SuspendElapsedTiming()
             SuspendMissileTiming()
             SuspendMissionCountdowns()
-            If suspendReflector Then reflectorLastTimestamp = Nothing
+            reflectorLastTimestamp = Nothing
         End Sub
 
         Private Sub SuspendMissionCountdowns()
@@ -5220,18 +5218,19 @@ Label_02E2:
         End Sub
 
         Private Sub updateFrame()
-            ' Message pumping can dispatch nested frames. Only the outer frame advances elapsed timers.
-            Dim advanceElapsedTimers As Boolean = Not elapsedTimingFrameActive
-            elapsedTimingFrameActive = True
+            ' Audio and dialogs can pump messages while gameplay is already on the stack.
+            If gameplayFrameActive Then Return
+
+            gameplayFrameActive = True
             Try
                 System.Diagnostics.Debug.WriteLine("timer: before performaction")
                 performActions()
                 System.Diagnostics.Debug.WriteLine("timer: after performaction")
                 If ((Not ((THConstVars.CannotDoKeydown And Not Me.IsLaunchingControl) And Not Me.IsLaunchingNeedle) AndAlso Not Me.IsInPauseState)) Then
                     System.Diagnostics.Debug.WriteLine("timer: ok to execute oMove_tick")
-                    Me.OMove_Tick(advanceElapsedTimers)
+                    Me.OMove_Tick()
                 Else
-                    SuspendElapsedTiming(advanceElapsedTimers)
+                    SuspendElapsedTiming()
                 End If
                 frameTracker += 1
                 Select Case THConstVars.Difficulty
@@ -5264,7 +5263,7 @@ Label_02E2:
             Catch e As Exception
                 THConstVars.handleException(e, Timer1)
             Finally
-                If advanceElapsedTimers Then elapsedTimingFrameActive = False
+                gameplayFrameActive = False
             End Try
         End Sub
 
@@ -6258,7 +6257,7 @@ Label_02E2:
         Private Const MaxMissileSampleMilliseconds As Integer = 100
         Private missileLastTimestamp As Long = -1
         Private missileElapsedTicks As Long
-        Private elapsedTimingFrameActive As Boolean
+        Private gameplayFrameActive As Boolean
         Public Mine As Integer
         Private MineControl As Integer
         Private MineGuard As Integer
