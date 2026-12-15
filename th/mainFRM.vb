@@ -1051,6 +1051,13 @@ Label_02E2:
         End Sub
 
         Private Sub Determine()
+            Dim destinationVerified As Boolean
+            While DetermineTile(destinationVerified)
+                ' A teleport arrival is processed just like the original square.
+            End While
+        End Sub
+
+        Private Function DetermineTile(ByRef destinationVerified As Boolean) As Boolean
             Dim flag As Boolean
             Dim flag2 As Boolean
             Dim flag3 As Boolean
@@ -1102,7 +1109,7 @@ Label_02E2:
                     DXSound.PlaySound(Me.GetSound, flag4, flag3, flag2, num2, num, str, flag)
                     Me.HasShutDownCard = True
                     THConstVars.CannotDoKeydown = False
-                    Return
+                    Return False
                 End If
                 If (Me.HasKey And Me.WorkedPanel) Then
                     If Not Me.IsFightingLast Then
@@ -1175,7 +1182,7 @@ Label_02E2:
                         str = ""
                         flag = False
                         DXSound.PlaySound(Me.AccessDeniedSound, flag4, flag3, flag2, num2, num, str, flag)
-                        Return
+                        Return False
                     End If
                     flag4 = True
                     flag3 = False
@@ -1190,14 +1197,14 @@ Label_02E2:
                 Select Case num4
                     Case 1
                         Me.snake()
-                        Exit Sub
+                        Return False
                     Case 2
                         Me.Sword()
-                        Exit Sub
+                        Return False
                     Case 3
                         Me.Bullets = ((Me.Bullets + 10))
                         Me.Grid(Me.px, Me.py) = 0
-                        Exit Sub
+                        Return False
                     Case 4
                         Me.h = ((Me.h + 5))
                         Me.Grid(Me.px, Me.py) = 0
@@ -1209,55 +1216,39 @@ Label_02E2:
                         str = ""
                         flag = False
                         DXSound.PlaySound(Me.PickUpHealthSound, flag4, flag3, flag2, num2, num, str, flag)
-                        Exit Sub
+                        Return False
                     Case 5
-                        If Not Me.DisableTeleports Then
-                            If Not Me.TeleportsAreClosed Then
-                                Dim flag5 As Boolean
-                                THConstVars.CannotDoKeydown = True
-                                flag4 = True
-                                flag3 = False
-                                flag2 = False
-                                num2 = 0
-                                num = 0
-                                str = ""
-                                flag = False
-                                DXSound.PlaySound(Me.TeleportSound, flag4, flag3, flag2, num2, num, str, flag)
-                                Do While (Me.TeleportSound.GetStatus = CONST_DSBSTATUSFLAGS.DSBSTATUS_PLAYING)
-                                    Application.DoEvents()
-                                Loop
-                                Me.px = (Math.Round(CDbl((1.0! + Conversion.Int(CSng((Me.x * VBMath.Rnd)))))))
-                                Me.py = (Math.Round(CDbl((1.0! + Conversion.Int(CSng((Me.y * VBMath.Rnd)))))))
-                                Do While Not flag5
-                                    If (((((Me.px > 1) And (Me.py > 1)) And (Me.px < (Me.x - 1))) And (Me.py < (Me.y - 1))) And (Me.py > Conversion.Int(CDbl((CDbl(Me.y) / 10))))) Then
-                                        If ((((Me.Grid(Me.px, Me.py) <> Me.Wall) And (Me.Grid(Me.px, Me.py) <> Me.Water)) And (Me.Grid(Me.px, Me.py) <> Me.Mine)) And (Me.Grid(Me.px, Me.py) <> Me.MineGuard)) Then
-                                            flag5 = True
-                                        Else
-                                            Me.px = (Math.Round(CDbl((1.0! + Conversion.Int(CSng((Me.x * VBMath.Rnd)))))))
-                                            Me.py = (Math.Round(CDbl((1.0! + Conversion.Int(CSng((Me.y * VBMath.Rnd)))))))
-                                        End If
-                                    Else
-                                        Me.px = (Math.Round(CDbl((1.0! + Conversion.Int(CSng((Me.x * VBMath.Rnd)))))))
-                                        Me.py = (Math.Round(CDbl((1.0! + Conversion.Int(CSng((Me.y * VBMath.Rnd)))))))
-                                    End If
-                                Loop
-                                THConstVars.CannotDoKeydown = False
-                                Me.Determine()
-                            ElseIf (Me.NumAlert = 0) Then
-                                Me.TeleportsAreClosed = False
-                                Me.Determine()
-                            Else
-                                flag4 = True
-                                flag3 = False
-                                flag2 = False
-                                num2 = 0
-                                num = 0
-                                str = ""
-                                flag = False
-                                DXSound.PlaySound(Me.AccessDeniedSound, flag4, flag3, flag2, num2, num, str, flag)
+                        If Me.DisableTeleports Then Return False
+                        If Me.TeleportsAreClosed Then
+                            If Me.NumAlert <> 0 Then
+                                DXSound.PlaySound(Me.AccessDeniedSound, True, False)
+                                Return False
                             End If
+                            Me.TeleportsAreClosed = False
+                            Return True
                         End If
-                        Exit Sub
+
+                        ' Gameplay and save installation keep the map stable during this
+                        ' chain. Check once, before any sound, random draw or relocation.
+                        If Not destinationVerified Then
+                            If Not HasTeleportExit() Then
+                                DXSound.PlaySound(Me.AccessDeniedSound, True, False)
+                                Return False
+                            End If
+                            destinationVerified = True
+                        End If
+
+                        THConstVars.CannotDoKeydown = True
+                        DXSound.PlaySound(Me.TeleportSound, True, False)
+                        Do While Me.TeleportSound.GetStatus = CONST_DSBSTATUSFLAGS.DSBSTATUS_PLAYING
+                            Application.DoEvents()
+                        Loop
+                        Do
+                            Me.px = CInt(Math.Round(CDbl(1.0! + Conversion.Int(CSng(Me.x * VBMath.Rnd())))))
+                            Me.py = CInt(Math.Round(CDbl(1.0! + Conversion.Int(CSng(Me.y * VBMath.Rnd())))))
+                        Loop Until CanTeleportTo(Me.px, Me.py)
+                        THConstVars.CannotDoKeydown = False
+                        Return True
                 End Select
                 If (num4 = Me.Key) Then
                     If Me.WorkedPanel Then
@@ -1398,7 +1389,25 @@ Label_02E2:
             If Not Me.IsChall(Me.px, Me.py) Then
                 Me.BGrid(Me.px, Me.py) = Me.Grid(Me.px, Me.py)
             End If
-        End Sub
+            Return False
+        End Function
+
+        Private Function CanTeleportTo(column As Integer, row As Integer) As Boolean
+            If column <= 1 OrElse column >= Me.x - 1 OrElse row <= 1 OrElse
+                row >= Me.y - 1 OrElse row <= Conversion.Int(Me.y / 10) Then Return False
+
+            Dim tile As Integer = Me.Grid(column, row)
+            Return tile <> Me.Wall AndAlso tile <> Me.Water AndAlso tile <> Me.Mine AndAlso tile <> Me.MineGuard
+        End Function
+
+        Private Function HasTeleportExit() As Boolean
+            For column As Integer = 2 To Me.x - 2
+                For row As Integer = 2 To Me.y - 2
+                    If CanTeleportTo(column, row) AndAlso Me.Grid(column, row) <> 5 Then Return True
+                Next
+            Next
+            Return False
+        End Function
 
         Private Sub DisableInDemo()
             THF.F.Text = (Me.DefCaption & ": Demonstration Version")

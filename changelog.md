@@ -65,6 +65,12 @@ This first stage of TH-04 covers missile timing only. Other timing-dependent gam
 - Rebuilt opponent occupancy when loading saved boss encounters. A per-square index keeps cue and Audient lookups efficient.
 - Reproduced the underlying targeting defects in public version 4.47. Automated checks and interactive gameplay testing verified the correction, including improved tracking of James Brutus and the giant rat.
 
+**TH05-C2 — Teleport stability**
+
+- Processed consecutive teleports iteratively at constant call-stack depth, preserving random destination selection, legitimate repeat visits, audio cues and arrival effects.
+- When the map has no terminating destination, the player stays at the starting position, hears one access-denied cue and regains control.
+- Verified with automated tests, native runtime comparisons and interactive gameplay. Sparse destination maps can still take many random draws, and long legitimate chains still play every teleport cue.
+
 ###### Accessibility
 
 - **Audient boundary feedback.** The Audient now announces “You cannot go that way” when directional inspection reaches the map edge. Blind players can identify the boundary before attempting to move. Existing movement, inspection, and targeting cues are preserved.
