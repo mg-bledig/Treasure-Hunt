@@ -2667,7 +2667,6 @@ Label_02E2:
                 If Me.GetPassage(cX, y) Then
                     Return True
                 End If
-                Application.DoEvents()
                 num3 = ((num3 + 1))
                 If (num3 > 5) Then
                     Return flag
@@ -2697,7 +2696,6 @@ Label_02E2:
                 If Me.GetPassage(x, cY) Then
                     Return True
                 End If
-                Application.DoEvents()
                 num3 = ((num3 + 1))
                 If (num3 > 5) Then
                     Return flag
@@ -2727,7 +2725,6 @@ Label_02E2:
                 If Me.GetPassage(x, cY) Then
                     Return True
                 End If
-                Application.DoEvents()
                 num3 = ((num3 + 1))
                 If (num3 > 5) Then
                     Return flag
@@ -2757,7 +2754,6 @@ Label_02E2:
                 If Me.GetPassage(cX, y) Then
                     Return True
                 End If
-                Application.DoEvents()
                 num3 = ((num3 + 1))
                 If (num3 > 5) Then
                     Return flag

@@ -54,6 +54,10 @@ This first stage of TH-04 covers missile timing only. Other timing-dependent gam
 - The game processes guard recruitment iteratively in the original depth-first order, eliminating synchronous recruitment recursion while preserving the original reinforcement quotas, combat mechanics and audio sequencing.
 - Whether these stability corrections resolve the original stack-overflow incident remains unconfirmed.
 
+**TH05-C1 — Passage scanning stability**
+
+- Removed redundant Windows message processing during the four short directional passage scans. Passage detection and positional audio cues are preserved.
+
 ###### Accessibility
 
 - **Audient boundary feedback.** The Audient now announces “You cannot go that way” when directional inspection reaches the map edge. Blind players can identify the boundary before attempting to move. Existing movement, inspection, and targeting cues are preserved.
