@@ -1514,6 +1514,9 @@ Label_02E2:
                             wControl = CInt(Me.WControl)
                             Me.challs(wControl).A = ((Me.challs(wControl).A - 5))
                         End If
+                        Dim released As chall = Me.challs(CInt(Me.WControl))
+                        If Not released.IsLivingOpponent Then RestoreOpponentTile(released)
+                        RefreshOpponent(released)
                         Me.WControl = 0
                     Else
                         Me.SControl = ((Me.SControl + 1))
@@ -1870,8 +1873,32 @@ Label_02E2:
                 If saved.IsEscapingFromBomb Then
                     saved.BombAlarmSound = buffers.CreateFlat(DXSound.SoundPath & "\bombalarm.wav")
                 End If
+                PrepareSavedOccupancy(saved)
                 buffers.TransferOwnership()
             End Using
+        End Sub
+
+        Private Sub PrepareSavedOccupancy(saved As SavedGame)
+            saved.Occupancy = New OpponentPositions(saved.Guards)
+            Dim boss As chall = saved.Guards(1)
+            If Not boss.IsMaster Then Return
+
+            ' Preserve the legacy relocation performed by PlaceMaster. Old opponent
+            ' overlays are never terrain, including in saves written with stale markers.
+            For column As Integer = 1 To MapWidth
+                For row As Integer = 1 To MapHeight
+                    If IsOpponentMarker(saved.Terrain(column, row)) Then
+                        saved.Terrain(column, row) = 0
+                        Dim remaining As chall = saved.Occupancy.Find(column, row, 0)
+                        saved.VisibleGrid(column, row) = If(remaining Is Nothing, 0,
+                            OpponentMarker(remaining, saved.HasKilledBrutus AndAlso saved.HasKilledBrutus2))
+                    End If
+                Next
+            Next
+            Dim occupant As chall = saved.Occupancy.Find(boss.x, boss.y, 0)
+            If occupant IsNot Nothing AndAlso saved.VisibleGrid(boss.x, boss.y) = 0 Then
+                saved.VisibleGrid(boss.x, boss.y) = OpponentMarker(occupant, saved.HasKilledBrutus AndAlso saved.HasKilledBrutus2)
+            End If
         End Sub
 
         Private Sub InstallSavedGame(saved As SavedGame)
@@ -1955,6 +1982,8 @@ Label_02E2:
             Me.CGrid = saved.Visited
             Me.Grid = saved.VisibleGrid
             Me.BGrid = saved.Terrain
+            opponentIndex = saved.Occupancy
+            indexedRoster = Me.challs
             If saved.BigBlastSound IsNot Nothing Then Me.BigBlastSound = saved.BigBlastSound
             If saved.BombAlarmSound IsNot Nothing Then Me.BombAlarmSound = saved.BombAlarmSound
         End Sub
@@ -2030,6 +2059,7 @@ Label_02E2:
             Public Visited As Single(,)
             Public Terrain As Integer(,)
             Public VisibleGrid As Integer(,)
+            Public Occupancy As OpponentPositions
             Public Weapons(WeaponSlotCount - 1) As String
             Public Guards As chall()
             Public BigBlastSound As DirectSoundSecondaryBuffer8
@@ -3009,8 +3039,8 @@ Label_02E2:
 
         Private Sub MoveReinforcement(guard As chall)
             Dim flag As Boolean
-            Dim thing As Integer = (Math.Round(Conversion.Val(Conversions.ToString(CInt(Me.BGrid(guard.x, guard.y))))))
-            Me.ThingReplace(guard.x, guard.y, thing)
+            Dim thing As Integer
+            RestoreOpponentTile(guard)
             Select Case (1.0! + Conversion.Int(CSng((4.0! * VBMath.Rnd))))
                 Case 1.0!
                     thing = ((Me.px - 1))
@@ -3049,9 +3079,18 @@ Label_02E2:
                 guard.x = Me.px
                 guard.y = Me.py
             End If
+            RefreshOpponent(guard, showMarker:=False)
         End Sub
 
         Public Sub HarmChall(ByRef amount As Integer, ByVal Optional x As Integer = 0, ByVal Optional y As Integer = 0)
+            DamageGuards(amount, x, y, livingOnly:=False)
+        End Sub
+
+        Friend Sub HitOpponentsOnSquare(amount As Integer, column As Integer, row As Integer)
+            DamageGuards(amount, column, row, livingOnly:=True)
+        End Sub
+
+        Private Sub DamageGuards(amount As Integer, x As Integer, y As Integer, livingOnly As Boolean)
             If Me.challs Is Nothing Then Return
 
             If ((x = 0) And (y = 0)) Then
@@ -3062,7 +3101,8 @@ Label_02E2:
             Dim i As Integer = 1
             Do While (i <= challAmount)
                 Dim guard As chall = Me.challs(i)
-                If guard IsNot Nothing AndAlso guard.x = x AndAlso guard.y = y AndAlso i <> Me.WControl Then
+                If guard IsNot Nothing AndAlso guard.x = x AndAlso guard.y = y AndAlso i <> Me.WControl AndAlso
+                    (Not livingOnly OrElse (guard.IsLivingOpponent AndAlso Not guard.IsBeingControled)) Then
                     guard.ChallHit(amount)
                     If guard.A > 0 Then
                         Exit Do
@@ -3253,15 +3293,124 @@ Label_02E2:
             Me.WControl = 0
         End Sub
 
+        ' The map marker is a display overlay. Weapon eligibility comes from the
+        ' living guards on that square, in the same roster order as HarmChall.
+        Private NotInheritable Class OpponentPositions
+            Private ReadOnly cells As New Dictionary(Of Integer, chall)
+
+            Public Sub New(roster As chall())
+                If roster Is Nothing Then Return
+                For Each guard As chall In roster
+                    If guard Is Nothing Then Continue For
+                    guard.OccupancyCell = -1
+                    guard.OccupancyNext = Nothing
+                    Track(guard)
+                Next
+            End Sub
+
+            Private Shared Function Cell(column As Integer, row As Integer) As Integer
+                Return column * (MapHeight + 1) + row
+            End Function
+
+            Public Sub Track(guard As chall)
+                Dim destination As Integer = -1
+                If guard.IsLivingOpponent AndAlso IsMapPosition(guard.x, guard.y) Then
+                    destination = Cell(guard.x, guard.y)
+                End If
+                Dim previous As Integer = guard.OccupancyCell
+                If destination = previous Then Return
+
+                If previous >= 0 Then
+                    Dim first As chall = cells(previous)
+                    If first Is guard Then
+                        If guard.OccupancyNext Is Nothing Then
+                            cells.Remove(previous)
+                        Else
+                            cells(previous) = guard.OccupancyNext
+                        End If
+                    Else
+                        While first.OccupancyNext IsNot guard
+                            first = first.OccupancyNext
+                        End While
+                        first.OccupancyNext = guard.OccupancyNext
+                    End If
+                End If
+
+                guard.OccupancyCell = destination
+                guard.OccupancyNext = Nothing
+                If destination >= 0 Then
+                    cells.TryGetValue(destination, guard.OccupancyNext)
+                    cells(destination) = guard
+                End If
+            End Sub
+
+            Public Function Find(column As Integer, row As Integer, excludedSlot As Long) As chall
+                If Not IsMapPosition(column, row) Then Return Nothing
+                Dim candidate As chall = Nothing
+                cells.TryGetValue(Cell(column, row), candidate)
+                Dim selected As chall = Nothing
+                While candidate IsNot Nothing
+                    If candidate.IsLivingOpponent AndAlso Not candidate.IsBeingControled AndAlso
+                        candidate.OpponentSlot <> excludedSlot AndAlso candidate.x = column AndAlso candidate.y = row AndAlso
+                        (selected Is Nothing OrElse candidate.OpponentSlot < selected.OpponentSlot) Then
+                        selected = candidate
+                    End If
+                    candidate = candidate.OccupancyNext
+                End While
+                Return selected
+            End Function
+        End Class
+
+        Private Function CurrentOpponentPositions() As OpponentPositions
+            If indexedRoster IsNot Me.challs OrElse opponentIndex Is Nothing Then
+                opponentIndex = New OpponentPositions(Me.challs)
+                indexedRoster = Me.challs
+            End If
+            Return opponentIndex
+        End Function
+
+        Private Function OpponentMarker(guard As chall, ratEncounter As Boolean) As Integer
+            If guard.IsMaster Then Return If(ratEncounter, Me.Mouse, Me.JamesBrutus)
+            Return If(guard.OpponentSlot = 5, Me.ChallWithKey, Me.challenger)
+        End Function
+
+        Friend Sub RefreshOpponent(guard As chall, Optional showMarker As Boolean = True)
+            Dim positions As OpponentPositions = CurrentOpponentPositions()
+            positions.Track(guard)
+            If showMarker AndAlso Not guard.IsLivingOpponent Then
+                RestoreOpponentTile(guard)
+                Return
+            End If
+            If showMarker AndAlso Not guard.IsBeingControled AndAlso IsMapPosition(guard.x, guard.y) Then
+                Me.Grid(guard.x, guard.y) = OpponentMarker(guard, Me.HasKilledBrutus AndAlso Me.HasKilledBrutus2)
+            End If
+        End Sub
+
+        Friend Sub RestoreOpponentTile(guard As chall)
+            If Not IsMapPosition(guard.x, guard.y) Then Return
+            Dim occupant As chall = CurrentOpponentPositions().Find(guard.x, guard.y, guard.OpponentSlot)
+            Me.Grid(guard.x, guard.y) = If(occupant Is Nothing, Me.BGrid(guard.x, guard.y),
+                                          OpponentMarker(occupant, Me.HasKilledBrutus AndAlso Me.HasKilledBrutus2))
+        End Sub
+
+        Private Function IsOpponentMarker(tile As Integer) As Boolean
+            Return tile = Me.challenger OrElse tile = Me.Mouse OrElse tile = Me.JamesBrutus OrElse tile = Me.ChallWithKey
+        End Function
+
+        Private Function AudientTile(column As Integer, row As Integer, ByRef terrain As Integer) As Integer
+            terrain = Me.BGrid(column, row)
+            If IsOpponentMarker(terrain) Then terrain = 0
+            Dim tile As Integer = Me.Grid(column, row)
+            If IsOpponentMarker(tile) Then tile = terrain
+            Dim guard As chall = CurrentOpponentPositions().Find(column, row, Me.WControl)
+            If guard IsNot Nothing Then Return OpponentMarker(guard, Me.HasKilledBrutus AndAlso Me.HasKilledBrutus2)
+            Return tile
+        End Function
+
         Public Function IsChall(ByVal x As Integer, ByVal y As Integer) As Boolean
             If Not IsMapPosition(x, y) Then Return False
 
-            Dim flag As Boolean
-            Dim num As Integer = Me.Grid(x, y)
-            If ((((num = Me.challenger) Or (num = Me.Mouse)) Or (num = Me.JamesBrutus)) Or (num = Me.ChallWithKey)) Then
-                flag = True
-            End If
-            Return flag
+            Return IsOpponentMarker(Me.Grid(x, y))
         End Function
 
         Private Sub LoadAllSounds()
@@ -3382,8 +3531,7 @@ Label_02E2:
                         AnnounceInvalidDirection()
                         Return
                     End If
-                    num = Me.Grid(gX, ((gY + num5)))
-                    num2 = Me.BGrid(gX, ((gY + num5)))
+                    num = AudientTile(gX, ((gY + num5)), num2)
                     If ((num > 0) And (num <> Me.PassageMarker)) Then
                         flag2 = True
                         Me.NLS(Conversions.ToString(Operators.ConcatenateObject((DXSound.string_0 & "\"), NewLateBinding.LateIndexGet(Me.stuff, New Object() {num}, Nothing))), flag2)
@@ -3428,8 +3576,7 @@ Label_02E2:
                         AnnounceInvalidDirection()
                         Return
                     End If
-                    num = Me.Grid(gX, ((gY - num5)))
-                    num2 = Me.BGrid(gX, ((gY - num5)))
+                    num = AudientTile(gX, ((gY - num5)), num2)
                     If ((num > 0) And (num <> Me.PassageMarker)) Then
                         flag2 = True
                         Me.NLS(Conversions.ToString(Operators.ConcatenateObject((DXSound.string_0 & "\"), NewLateBinding.LateIndexGet(Me.stuff, New Object() {num}, Nothing))), flag2)
@@ -3474,8 +3621,7 @@ Label_02E2:
                         AnnounceInvalidDirection()
                         Return
                     End If
-                    num = Me.Grid(((gX - num5)), gY)
-                    num2 = Me.BGrid(((gX - num5)), gY)
+                    num = AudientTile(((gX - num5)), gY, num2)
                     If ((num > 0) And (num <> Me.PassageMarker)) Then
                         flag2 = True
                         Me.NLS(Conversions.ToString(Operators.ConcatenateObject((DXSound.string_0 & "\"), NewLateBinding.LateIndexGet(Me.stuff, New Object() {num}, Nothing))), flag2)
@@ -3520,8 +3666,7 @@ Label_02E2:
                         AnnounceInvalidDirection()
                         Return
                     End If
-                    num = Me.Grid(((gX + num5)), gY)
-                    num2 = Me.BGrid(((gX + num5)), gY)
+                    num = AudientTile(((gX + num5)), gY, num2)
                     If ((num > 0) And (num <> Me.PassageMarker)) Then
                         flag2 = True
                         Me.NLS(Conversions.ToString(Operators.ConcatenateObject((DXSound.string_0 & "\"), NewLateBinding.LateIndexGet(Me.stuff, New Object() {num}, Nothing))), flag2)
@@ -4372,7 +4517,6 @@ Label_02E2:
                 Me.CountdownMachine(timestamp)
             End If
             Me.GenHealth()
-            Me.TargetBeep()
             Me.TSSRooms()
             Me.FindPassage(False)
             Me.EndControl()
@@ -5122,9 +5266,9 @@ Label_02E2:
                 If Not Me.UnlimitedBullets Then
                     Me.Bullets = ((Me.Bullets - 1))
                 End If
-                If Me.IsChall(Me.px, Me.py) Then
+                If CurrentOpponentPositions().Find(Me.px, Me.py, Me.WControl) IsNot Nothing Then
                     Dim amount As Integer = (Math.Round(CDbl((11.0! + Conversion.Int(CSng((5.0! * VBMath.Rnd)))))))
-                    Me.HarmChall(amount, 0, 0)
+                    HitOpponentsOnSquare(amount, Me.px, Me.py)
                 End If
             End If
         End Sub
@@ -5158,9 +5302,9 @@ Label_02E2:
                 If Not Me.UnlimitedBullets Then
                     Me.ALaser = ((Me.ALaser - 1))
                 End If
-                If Me.IsChall(Me.px, Me.py) Then
+                If CurrentOpponentPositions().Find(Me.px, Me.py, Me.WControl) IsNot Nothing Then
                     Dim amount As Integer = (Math.Round(CDbl((11.0! + Conversion.Int(CSng((100.0! * VBMath.Rnd)))))))
-                    Me.HarmChall(amount, 0, 0)
+                    HitOpponentsOnSquare(amount, Me.px, Me.py)
                 End If
             End If
         End Sub
@@ -5278,7 +5422,9 @@ Label_02E2:
                 System.Diagnostics.Debug.WriteLine("timer: before performaction")
                 performActions()
                 System.Diagnostics.Debug.WriteLine("timer: after performaction")
-                If ((Not ((THConstVars.CannotDoKeydown And Not Me.IsLaunchingControl) And Not Me.IsLaunchingNeedle) AndAlso Not Me.IsInPauseState)) Then
+                Dim updateTargetCue As Boolean = Not ((THConstVars.CannotDoKeydown And Not Me.IsLaunchingControl) And
+                                                       Not Me.IsLaunchingNeedle) AndAlso Not Me.IsInPauseState
+                If updateTargetCue Then
                     System.Diagnostics.Debug.WriteLine("timer: ok to execute oMove_tick")
                     Me.OMove_Tick()
                 Else
@@ -5311,6 +5457,7 @@ Label_02E2:
                         End If
                         Exit Select
                 End Select
+                If updateTargetCue Then Me.TargetBeep()
                 Me.CharDied(False) ' If char is dead, will play lose sound. Also responsible for low health notification
             Catch e As Exception
                 THConstVars.handleException(e, Timer1)
@@ -5422,7 +5569,7 @@ Label_02E2:
                 Dim dVolume As String = ""
                 Dim waitTillDone As Boolean = False
                 DXSound.PlaySound(Me.SwingSwordSound, bCloseFirst, bLoopSound, performEffects, x, y, dVolume, waitTillDone)
-                If Me.IsChall(Me.px, Me.py) Then
+                If CurrentOpponentPositions().Find(Me.px, Me.py, Me.WControl) IsNot Nothing Then
                     Dim num2 As Integer = (Math.Round(CDbl(VBMath.Rnd)))
                     If (num2 <= Me.Accuracy) Then
                         Me.Accuracy = (Math.Round(CDbl((Me.Accuracy + ((11.0! + Conversion.Int(CSng((10.0! * VBMath.Rnd)))) / 1000.0!)))))
@@ -5432,7 +5579,7 @@ Label_02E2:
                             Application.DoEvents()
                         Loop
                         THConstVars.CannotDoKeydown = False
-                        Me.HarmChall(amount, 0, 0)
+                        HitOpponentsOnSquare(amount, Me.px, Me.py)
                     End If
                 End If
             End If
@@ -5511,9 +5658,10 @@ Label_02E2:
         Private Sub TargetBeep()
             Dim flag As Boolean
             If inMindOfGuard() Then
-                flag = Me.IsChall(Me.challs(CInt(Me.WControl)).x, Me.challs(CInt(Me.WControl)).y)
+                Dim controlledGuard As chall = Me.challs(CInt(Me.WControl))
+                flag = CurrentOpponentPositions().Find(controlledGuard.x, controlledGuard.y, Me.WControl) IsNot Nothing
             Else
-                flag = Me.IsChall(Me.px, Me.py)
+                flag = CurrentOpponentPositions().Find(Me.px, Me.py, Me.WControl) IsNot Nothing
             End If
             If flag Then
                 Dim bCloseFirst As Boolean = False
@@ -6263,6 +6411,8 @@ Label_02E2:
         Private bombs As Integer
         Public Points As Integer
         Private challs As chall()
+        Private indexedRoster As chall()
+        Private opponentIndex As OpponentPositions
         Public NumAlert As Integer
         Public ChallNum As Integer
         Public challenger As Integer

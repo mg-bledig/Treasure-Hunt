@@ -58,6 +58,13 @@ This first stage of TH-04 covers missile timing only. Other timing-dependent gam
 
 - Removed redundant Windows message processing during the four short directional passage scans. Passage detection and positional audio cues are preserved.
 
+**Opponent occupancy and targeting**
+
+- Corrected opponent markers during movement and relocation, including when James Brutus moves directly onto the player. A square keeps its marker when another living opponent remains there.
+- The targeting beeper, gun, laser and sword now agree on whether a living opponent occupies the attack square. The beeper refreshes after opponent movement, and the Audient uses current positions to identify opponents.
+- Rebuilt opponent occupancy when loading saved boss encounters. A per-square index keeps cue and Audient lookups efficient.
+- Reproduced the underlying targeting defects in public version 4.47. Automated checks and interactive gameplay testing verified the correction, including improved tracking of James Brutus and the giant rat.
+
 ###### Accessibility
 
 - **Audient boundary feedback.** The Audient now announces “You cannot go that way” when directional inspection reaches the map edge. Blind players can identify the boundary before attempting to move. Existing movement, inspection, and targeting cues are preserved.

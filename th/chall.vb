@@ -40,6 +40,8 @@ Namespace th
 
                 If Not Me.IsBeingControled Then
                     Me.ShowChall()
+                Else
+                    THF.F.RestoreOpponentTile(Me)
                 End If
                 If Not Me.IsBeingControled Then
                     If ((Me.x = THF.F.px) And (Me.y = THF.F.py)) Then
@@ -199,7 +201,8 @@ Namespace th
                     THConstVars.CannotDoKeydown = False
                 End If
                 Me.IsFighting = False
-                THF.F.ThingReplace(Me.x, Me.y, THF.F.GetBGrid(Me.x, Me.y))
+                THF.F.RestoreOpponentTile(Me)
+                THF.F.RefreshOpponent(Me, showMarker:=False)
                 If Me.HasKey Then
                     THF.F.HasMainKey = True
                     str = "r2.wav"
@@ -234,7 +237,7 @@ Namespace th
             Else
                 Dim flag As Boolean
                 Dim num As Integer
-                THF.F.ThingReplace(Me.x, Me.y, THF.F.GetBGrid(Me.x, Me.y))
+                THF.F.RestoreOpponentTile(Me)
                 If c = ControlAction.west Then
                     num = ((Me.x - 1))
                     If Not Me.GetBlock(num, Me.y) Then
@@ -264,6 +267,7 @@ Namespace th
                     End If
                 End If
                 If flag Then
+                    THF.F.RefreshOpponent(Me, showMarker:=False)
                     num = 0
                     DXSound.smethod_1(THF.F.CFootstepSound, True, False, Me.x, Me.y, num)
                     Return
@@ -278,6 +282,7 @@ Namespace th
                 If c = ControlAction.openOrCloseDoor Then
                     Me.DoDoor(Me.x, Me.y)
                 End If
+                THF.F.RefreshOpponent(Me, showMarker:=False)
             End If
         End Sub
 
@@ -415,7 +420,7 @@ Namespace th
                 Me.LoadSounds()
                 Me.A = 0
                 Me.ChallDied()
-                THF.F.ThingReplace(Me.x, Me.y, THF.F.GetBGrid(Me.x, Me.y))
+                THF.F.RestoreOpponentTile(Me)
             End If
         End Sub
 
@@ -495,6 +500,7 @@ Namespace th
                 f.NumAlert -= 1
             End If
             Me.IsBeingControled = True
+            THF.F.RestoreOpponentTile(Me)
         End Sub
 
         Private Sub GetWhere(ByRef TheX As Integer, ByRef TheY As Integer)
@@ -543,8 +549,10 @@ Namespace th
                 If Not ((Me.method_0 = 0) Or (Me.method_0 = 1)) Then
                     If (Me.method_0 = 2) Then
                         If Not Me.ScanForChar(Me.LRange) Then
+                            THF.F.RestoreOpponentTile(Me)
                             Me.x = THF.F.px
                             Me.y = THF.F.py
+                            Me.ShowChall()
                             If ((1.0! + Conversion.Int(CSng((2.0! * VBMath.Rnd)))) = 2.0!) Then
                                 num4 = 0
                                 DXSound.smethod_1(Me.BAttemptEscape2Sound, True, False, Me.x, Me.y, num4)
@@ -662,7 +670,7 @@ Namespace th
                 If Not Me.IsBeingControled Then
                     THF.F.ReflectHit(num, Me.PosNum)
                 Else
-                    THF.F.HarmChall(num, Me.x, Me.y)
+                    THF.F.HitOpponentsOnSquare(num, Me.x, Me.y)
                 End If
             End If
         End Sub
@@ -746,7 +754,7 @@ Namespace th
                     Me.run = ((Me.run + 1))
                 End If
             End If
-            THF.F.ThingReplace(Me.x, Me.y, THF.F.GetBGrid(Me.x, Me.y))
+            THF.F.RestoreOpponentTile(Me)
             Me.DoDoor(Me.x, Me.y)
             If ((Me.PosNum <> 5) And ((((THConstVars.Difficulty = 4.0!) Or ((THF.F.NumAlert > 0) And ((1.0! + Conversion.Int(CSng((2.0! * VBMath.Rnd)))) = 2.0!))) Or Me.HasFoundOnce) Or ((1.0! + Conversion.Int(CSng((2.0! * VBMath.Rnd)))) = 2.0!))) Then
                 If (Me.x < (THF.F.x - 1)) Then
@@ -806,7 +814,7 @@ Namespace th
 
         Private Sub MoveWhileFight()
             Dim num As Integer
-            THF.F.ThingReplace(Me.x, Me.y, THF.F.GetBGrid(Me.x, Me.y))
+            THF.F.RestoreOpponentTile(Me)
             Select Case (Math.Round(CDbl((1.0! + Conversion.Int(CSng((4.0! * VBMath.Rnd)))))))
                 Case 1
                     If ((THF.F.px + 1) <= THF.F.x) Then
@@ -849,6 +857,8 @@ Namespace th
         Private Sub ReturnToGame()
             Me.IsFighting = False
             Me.IsDeadValid = True
+            THF.F.RestoreOpponentTile(Me)
+            THF.F.RefreshOpponent(Me, showMarker:=False)
             Dim bCloseFirst As Boolean = True
             Dim bLoopSound As Boolean = False
             Dim performEffects As Boolean = False
@@ -953,19 +963,7 @@ Namespace th
         End Sub
 
         Private Sub ShowChall()
-            If Not Me.IsDeadValid Then
-                If ((Me.IsMaster And THF.F.HasKilledBrutus) And THF.F.HasKilledBrutus2) Then
-                    THF.F.ThingReplace(Me.x, Me.y, THF.F.Mouse)
-                ElseIf (Me.IsMaster And Not THF.F.HasKilledBrutus2) Then
-                    THF.F.ThingReplace(Me.x, Me.y, THF.F.JamesBrutus)
-                ElseIf Not Me.IsMaster Then
-                    If (Me.PosNum = 5) Then
-                        THF.F.ThingReplace(Me.x, Me.y, THF.F.ChallWithKey)
-                    Else
-                        THF.F.ThingReplace(Me.x, Me.y, THF.F.challenger)
-                    End If
-                End If
-            End If
+            THF.F.RefreshOpponent(Me)
         End Sub
 
         Private Sub ThrowBomb()
@@ -1005,8 +1003,9 @@ Namespace th
         Public Sub TurnIntoMaster()
             Dim game As mainFRM = THF.F
             PrepareMaster(game.HasKilledBrutus, game.HasKilledBrutus2, game.HasKilledMouse)
-            game.ThingReplace(Me.x, Me.y, game.GetBGrid(Me.x, Me.y))
+            game.RestoreOpponentTile(Me)
             PlaceMaster(game.px, game.py, game.NumAlert)
+            Me.ShowChall()
         End Sub
 
         Friend Sub PrepareMaster(HasKilledBrutus As Boolean, HasKilledBrutus2 As Boolean, HasKilledMouse As Boolean,
@@ -1131,6 +1130,20 @@ Namespace th
         Private LCount As Integer
         Private BCount As Integer
         Private PosNum As Integer
+        Friend OccupancyCell As Integer = -1
+        Friend OccupancyNext As chall
+
+        Friend ReadOnly Property OpponentSlot As Integer
+            Get
+                Return PosNum
+            End Get
+        End Property
+
+        Friend ReadOnly Property IsLivingOpponent As Boolean
+            Get
+                Return Me.A > 0 AndAlso Not Me.IsDeadValid
+            End Get
+        End Property
         Public IsDeadValid As Boolean
         Private run As Integer
         Public CSeconds As Integer
