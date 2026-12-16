@@ -81,6 +81,12 @@ This first stage of TH-04 covers missile timing only. Other timing-dependent gam
 - Guards can trigger a guided missile explosion only while the missile is active. Retained coordinates no longer trigger repeat explosions, damage or terrain destruction after a missile is spent.
 - Native checks covered active and inactive missiles, overlapping guards, relaunching and save/load. Interactive testing confirmed that valid launches, explosions and combat work as expected.
 
+**TH18 — Error logging reliability**
+
+- Fatal error reports now append timestamped exception details, including inner exceptions and available application context. A temporary log is attempted when the installation log cannot be written.
+- The error dialog reports the original exception and tells the player where the log was saved or that neither destination was available.
+- Verified with native logging tests, gameplay and save/load regressions, and interactive NVDA checks of both notification outcomes.
+
 ###### Gameplay balance
 
 - Reduced James Brutus from 7,000 to 3,500 starting HP in both encounters and the giant rat from 7,500 to 4,000 starting HP. This intentional balance change shortens the fights. Existing saves retain each boss's recorded health.
