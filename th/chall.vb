@@ -428,6 +428,8 @@ Namespace th
         End Sub
 
         Private Sub DoIfGLMissile()
+            If Not THF.F.HasActiveGuidedMissile Then Return
+
             If ((Not THF.F.HasKilledBrutus2 AndAlso ((Me.x = THF.F.GX) And (Me.y = THF.F.GY))) AndAlso ((1.0! + Conversion.Int(CSng((2.0! * VBMath.Rnd)))) = 2.0!)) Then
                 Me.LoadSounds()
                 If (Me.challGunSound Is Nothing) Then

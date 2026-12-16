@@ -6444,6 +6444,12 @@ Label_02E2:
         Public GX As Integer
         Public GY As Integer
         Private IsDoingGMissile As Boolean
+
+        Friend ReadOnly Property HasActiveGuidedMissile As Boolean
+            Get
+                Return IsDoingGMissile
+            End Get
+        End Property
         Private Missile As Integer
         Public short_1 As Integer
         Public RMissile As Integer

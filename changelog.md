@@ -76,6 +76,11 @@ This first stage of TH-04 covers missile timing only. Other timing-dependent gam
 - The mind controller now selects the first eligible living guard on the impact square. Stale markers, dead guards and mission opponents are skipped, so a miss can continue normally without leaving control partly initialized.
 - Verified against public 4.47 and the development baseline, with native checks for overlaps, expiration and active-control saves, followed by successful interactive testing.
 
+**TH05-C4 — Guided missile detonation**
+
+- Guards can trigger a guided missile explosion only while the missile is active. Retained coordinates no longer trigger repeat explosions, damage or terrain destruction after a missile is spent.
+- Native checks covered active and inactive missiles, overlapping guards, relaunching and save/load. Interactive testing confirmed that valid launches, explosions and combat work as expected.
+
 ###### Gameplay balance
 
 - Reduced James Brutus from 7,000 to 3,500 starting HP in both encounters and the giant rat from 7,500 to 4,000 starting HP. This intentional balance change shortens the fights. Existing saves retain each boss's recorded health.
