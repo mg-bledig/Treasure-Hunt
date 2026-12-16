@@ -71,6 +71,10 @@ This first stage of TH-04 covers missile timing only. Other timing-dependent gam
 - When the map has no terminating destination, the player stays at the starting position, hears one access-denied cue and regains control.
 - Verified with automated tests, native runtime comparisons and interactive gameplay. Sparse destination maps can still take many random draws, and long legitimate chains still play every teleport cue.
 
+###### Gameplay balance
+
+- Reduced James Brutus from 7,000 to 3,500 starting HP in both encounters and the giant rat from 7,500 to 4,000 starting HP. This intentional balance change shortens the fights. Existing saves retain each boss's recorded health.
+
 ###### Accessibility
 
 - **Audient boundary feedback.** The Audient now announces “You cannot go that way” when directional inspection reaches the map edge. Blind players can identify the boundary before attempting to move. Existing movement, inspection, and targeting cues are preserved.

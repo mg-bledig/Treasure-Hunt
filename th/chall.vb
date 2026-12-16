@@ -6,6 +6,9 @@ Imports System.Windows.Forms
 
 Namespace th
     Friend Class chall
+        Private Const JamesBrutusStartingHealth As Integer = 3500
+        Private Const GiantRatStartingHealth As Integer = 4000
+
         ' Methods
         Public Sub Activate()
             If AdvanceActivation() Then hit()
@@ -1038,7 +1041,7 @@ Namespace th
                 Me.directSoundSecondaryBuffer8_0 = createPositional(DXSound.SoundPath & "\mm2.wav")
                 Me.CSeconds = 0
                 Me.HSeconds = 0
-                Me.A = &H1D4C
+                Me.A = GiantRatStartingHealth
                 Me.LRange = 1
             End If
             If (Not HasKilledBrutus Or Not HasKilledBrutus2) Then
@@ -1056,7 +1059,7 @@ Namespace th
                 Me.directSoundSecondaryBuffer8_0 = createPositional(DXSound.SoundPath & "\brutus2.wav")
                 Me.CSeconds = 1
                 Me.HSeconds = 1
-                Me.A = &H1B58
+                Me.A = JamesBrutusStartingHealth
                 Me.LRange = 5
             End If
         End Sub
