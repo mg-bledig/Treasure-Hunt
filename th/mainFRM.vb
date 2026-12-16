@@ -2599,19 +2599,6 @@ Label_02E2:
             Return flag
         End Function
 
-        Private Function GetChallID(ByRef x As Integer, ByRef y As Integer) As Integer
-            Dim num As Integer
-            Dim challAmount As Integer = Me.ChallAmount
-            Dim i As Integer = 1
-            Do While (i <= challAmount)
-                If ((Me.challs(i).x = x) And (Me.challs(i).y = y)) Then
-                    Return i
-                End If
-                i = ((i + 1))
-            Loop
-            Return num
-        End Function
-
         Private Function GetDoor(ByRef x As Integer, ByRef y As Integer) As Boolean
             Dim flag As Boolean
             If ((Me.BGrid(x, y) = Me.ClosedDoor) Or (Me.BGrid(x, y) = Me.LockedDoor)) Then
@@ -3353,13 +3340,15 @@ Label_02E2:
                 End If
             End Sub
 
-            Public Function Find(column As Integer, row As Integer, excludedSlot As Long) As chall
+            Public Function Find(column As Integer, row As Integer, excludedSlot As Long,
+                                 Optional includeMissionOpponents As Boolean = True) As chall
                 If Not IsMapPosition(column, row) Then Return Nothing
                 Dim candidate As chall = Nothing
                 cells.TryGetValue(Cell(column, row), candidate)
                 Dim selected As chall = Nothing
                 While candidate IsNot Nothing
                     If candidate.IsLivingOpponent AndAlso Not candidate.IsBeingControled AndAlso
+                        (includeMissionOpponents OrElse Not candidate.IsMaster) AndAlso
                         candidate.OpponentSlot <> excludedSlot AndAlso candidate.x = column AndAlso candidate.y = row AndAlso
                         (selected Is Nothing OrElse candidate.OpponentSlot < selected.OpponentSlot) Then
                         selected = candidate
@@ -4771,24 +4760,19 @@ Label_02E2:
                             THConstVars.CannotDoKeydown = False
                             Me.IsLaunchingControl = False
                         Else
-                            cY = ((Me.py + Me.DisControl))
+                            Dim target As chall = Nothing
                             If Me.IsChall(Me.px, cY) Then
+                                target = CurrentOpponentPositions().Find(Me.px, cY, Me.WControl, includeMissionOpponents:=False)
+                            End If
+                            If target IsNot Nothing Then
+                                target.GetReadyForControl()
+                                Me.WControl = target.OpponentSlot
+                                controlTracker = 0
+                                Me.SControl = 0
                                 Me.IsLaunchingControl = False
                                 Me.IsControling = True
-                                controlTracker = 0
-                                SControl = 0
-                                cY = ((Me.py + Me.DisControl))
-                                Me.WControl = Me.GetChallID(Me.px, cY)
-                                Me.challs(CInt(Me.WControl)).GetReadyForControl()
                                 Me.ControlLaunchSound.Stop()
-                                Dim bCloseFirst As Boolean = True
-                                Dim bLoopSound As Boolean = False
-                                Dim performEffects As Boolean = False
-                                cY = 0
-                                Dim y As Integer = 0
-                                Dim dVolume As String = ""
-                                Dim waitTillDone As Boolean = False
-                                DXSound.PlaySound(Me.ControlHitSound, bCloseFirst, bLoopSound, performEffects, cY, y, dVolume, waitTillDone)
+                                DXSound.PlaySound(Me.ControlHitSound, True, False)
                                 THConstVars.CannotDoKeydown = False
                             Else
                                 Me.DisControl = ((Me.DisControl + 1))
