@@ -1984,7 +1984,7 @@ Label_02E2:
             Me.HasMainKey = saved.HasMainKey
             Me.HasKilledMouse = saved.HasKilledMouse
             Me.HasKilledBrutus2 = saved.HasKilledBrutus2
-            Me.SGen = saved.SGen
+            RestoreSupplyRestockTiming(saved.SGen)
             THConstVars.Difficulty = saved.Difficulty
             Me.Weapons = saved.Weapons
             Me.challs = saved.Guards
@@ -2543,11 +2543,29 @@ Label_02E2:
             Return ((Me.MenuPos + 1))
         End Function
 
-        Private Sub GenHealth()
-            If (Me.SGen * frameTime < 60 * 10 * 1000) Then
-                Me.SGen = ((Me.SGen + 1))
+        Private Sub RestoreSupplyRestockTiming(progress As Integer)
+            ' The legacy save records progress from zero to 60,000 callbacks.
+            Me.SGen = Math.Max(0, Math.Min(SupplyRestockProgressSteps, progress))
+            supplyRestockElapsedTicks = CLng(Me.SGen) * Stopwatch.Frequency * SupplyRestockSeconds \ SupplyRestockProgressSteps
+            supplyRestockLastTimestamp = Nothing
+        End Sub
+
+        Private Sub GenHealth(timestamp As Long)
+            If supplyRestockLastTimestamp.HasValue Then
+                Dim elapsed As Long = timestamp - supplyRestockLastTimestamp.Value
+                If elapsed >= 0 AndAlso elapsed <= Stopwatch.Frequency * SupplyRestockStallMilliseconds \ 1000 Then
+                    supplyRestockElapsedTicks += elapsed
+                End If
+            End If
+            supplyRestockLastTimestamp = timestamp
+
+            Dim duration As Long = Stopwatch.Frequency * SupplyRestockSeconds
+            If supplyRestockElapsedTicks < duration Then
+                Me.SGen = CInt(supplyRestockElapsedTicks * SupplyRestockProgressSteps \ duration)
             Else
-                Me.SGen = 0
+                ' Preserve ordinary jitter beyond the threshold. At most one batch is due.
+                supplyRestockElapsedTicks -= duration
+                Me.SGen = CInt(supplyRestockElapsedTicks * SupplyRestockProgressSteps \ duration)
                 Dim num As Integer = &H2B
                 Do While True
                     Dim num2 As Integer = &HB5
@@ -3283,7 +3301,7 @@ Label_02E2:
             Me.HasMainKey = False
             Me.HasKilledMouse = False
             Me.HasKilledBrutus2 = False
-            Me.SGen = 0
+            RestoreSupplyRestockTiming(0)
             Me.IsControling = False
             Me.AControl = 0
             Me.WControl = 0
@@ -4514,7 +4532,7 @@ Label_02E2:
                 Me.DoIfEscapingFromBomb(timestamp)
                 Me.CountdownMachine(timestamp)
             End If
-            Me.GenHealth()
+            Me.GenHealth(Stopwatch.GetTimestamp())
             Me.TSSRooms()
             Me.FindPassage(False)
             Me.EndControl()
@@ -4873,6 +4891,7 @@ Label_02E2:
             SuspendMissileTiming()
             SuspendMissionCountdowns()
             reflectorLastTimestamp = Nothing
+            supplyRestockLastTimestamp = Nothing
         End Sub
 
         Private Sub SuspendMissionCountdowns()
@@ -6496,6 +6515,12 @@ Label_02E2:
         Public HasMainKey As Boolean
         Public LockedDoor As Integer
         Private SGen As Integer
+        ' The nominal 600-second interval previously took about 949.52 seconds.
+        Private Const SupplyRestockSeconds As Integer = 600
+        Private Const SupplyRestockProgressSteps As Integer = 60000
+        Private Const SupplyRestockStallMilliseconds As Integer = 250
+        Private supplyRestockElapsedTicks As Long
+        Private supplyRestockLastTimestamp As Long?
         Private EBomb As Integer
         Private CMachine As Integer
         Public ChallAmount As Integer

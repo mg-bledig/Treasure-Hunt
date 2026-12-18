@@ -43,6 +43,14 @@ This first stage of TH-04 covers missile timing only. Other timing-dependent gam
 - The reflector now lasts 48 seconds of eligible gameplay time, close to the measured duration with the previous Windows timer.
 - Preserved reflector charges, activation and hit sounds, and the existing loop ending. Loading a save with an active reflector starts a fresh interval while keeping the original save format.
 
+**TH-04 — Supply room restocking (Stage 3)**
+
+- Corrected the supply room's restocking interval to ten minutes of eligible gameplay time, restoring the nominal 600-second interval from the original code. The previous measured interval was approximately 15 minutes and 50 seconds.
+- Preserved the initially empty supply room, 45 health packs per restock, five health points per pack, the recorded TSS notification and compatibility with existing saves. Pauses and menus do not advance the clock.
+- Native Windows timer testing completed the first restock after 600.004 seconds from the first eligible sample, with 37,889 callbacks and no duplicate restock. Interactive testing on Easy confirmed satisfactory restocking, combat and collection. The other difficulty levels await interactive testing.
+
+During acceptance testing the maintainer also reported increased guard activity in previously quieter areas, making combat more challenging and enjoyable. The cause of this observation has not been established.
+
 **TH05-A — Gameplay frame stability**
 
 - Prevented nested timer callbacks from running gameplay while an update is already in progress. The game still processes Windows messages for audio, speech, menus, and dialogs.
