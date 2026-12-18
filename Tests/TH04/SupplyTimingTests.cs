@@ -55,18 +55,73 @@ internal sealed class SupplyTimingTests
     [STAThread]
     private static void Main(string[] args)
     {
-        if (args.Length < 2 || args.Length > 3 || (args.Length == 3 && args[2] != "--live"))
-            throw new ArgumentException("Usage: SupplyTimingTests.exe <game exe> <sounds directory> [--live]");
+        if (args.Length < 2 || args.Length > 3)
+            throw new ArgumentException("Usage: SupplyTimingTests.exe <game exe> <sounds directory> [--live|--collection]");
 
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         using (var window = new Form())
         {
             var test = new SupplyTimingTests(Path.GetFullPath(args[0]), Path.GetFullPath(args[1]), window.Handle);
-            if (args.Length == 3)
-                test.LiveTimer();
-            else
-                test.Accelerated();
+            switch (args.Length == 3 ? args[2] : "")
+            {
+                case "--live": test.LiveTimer(); break;
+                case "--collection": test.Collection(); break;
+                case "": test.Accelerated(); break;
+                default: throw new ArgumentException("Unknown test mode.");
+            }
         }
+    }
+
+    private Array NewRoster()
+    {
+        var roster = Array.CreateInstance(assembly.GetType("th.chall", true), 6);
+        Put("challs", roster);
+        Put("ChallAmount", 5);
+        Put("x", 400);
+        Put("y", 400);
+        Put("px", 100);
+        Put("py", 150);
+        return roster;
+    }
+
+    private object Guard(Array roster, int slot, int x, int y)
+    {
+        var guard = Activator.CreateInstance(roster.GetType().GetElementType());
+        roster.SetValue(guard, slot);
+        guard.GetType().GetMethod("init", Members).Invoke(guard, new object[] { x, y, slot, 500, 1, 1, false });
+        return guard;
+    }
+
+    private void Death(object guard)
+    {
+        guard.GetType().GetField("A", Members).SetValue(guard, 0);
+        guard.GetType().GetMethod("ChallDied", Members).Invoke(guard, null);
+    }
+
+    private void Collection()
+    {
+        Call("BuildWalls");
+        var roster = NewRoster();
+        Reset(60000);
+        Tick(0);
+        Reset(12345);
+        Put("px", 44);
+        Put("py", 184);
+        Put("h", 500);
+        Call("Determine");
+        Check((int)Read("h") == 505 && grid[44, 184] == 0 && terrain[44, 184] == 0 && Progress == 12345, "Collected layers and progress.");
+        var guard = Guard(roster, 2, 44, 184);
+        guard.GetType().GetMethod("Move", Members).Invoke(guard, null);
+        Check(grid[44, 184] == 0 && terrain[44, 184] == 0, "Guard movement resurrected the pack.");
+        Call("Determine");
+        Check((int)Read("h") == 505, "Duplicate pickup.");
+        var other = Guard(roster, 3, 44, 184);
+        Death(other);
+        Check(grid[44, 184] == 0 && terrain[44, 184] == 0, "Guard death resurrected the pack.");
+        Reset(60000);
+        Tick(0);
+        Check(terrain[44, 184] == 4, "Scheduled replenishment.");
+        Console.WriteLine("PASS collection, native guard movement and death, no early reappearance.");
     }
 
     private void Accelerated()

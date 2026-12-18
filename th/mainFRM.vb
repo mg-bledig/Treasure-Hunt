@@ -1207,7 +1207,7 @@ Label_02E2:
                         Return False
                     Case 4
                         Me.h = ((Me.h + 5))
-                        Me.Grid(Me.px, Me.py) = 0
+                        Me.AllThingReplace(Me.px, Me.py, 0)
                         flag4 = True
                         flag3 = False
                         flag2 = False

@@ -51,6 +51,11 @@ This first stage of TH-04 covers missile timing only. Other timing-dependent gam
 
 During acceptance testing the maintainer also reported increased guard activity in previously quieter areas, making combat more challenging and enjoyable. The cause of this observation has not been established.
 
+**Supply room health pack collection**
+
+- Collected health packs now stay collected when guards move across or die on their former squares. The next scheduled restock replenishes them normally. Each pack still restores five health points and plays the original pickup sound.
+- Native compiled regression tests verified collection, guard movement and death, and scheduled replenishment. The maintainer successfully tested the correction during gameplay and completed the mission.
+
 **TH05-A — Gameplay frame stability**
 
 - Prevented nested timer callbacks from running gameplay while an update is already in progress. The game still processes Windows messages for audio, speech, menus, and dialogs.

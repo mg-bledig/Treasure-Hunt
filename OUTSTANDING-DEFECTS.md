@@ -12,11 +12,13 @@ The source of the soft ding and the cause of the abnormal key events remain unco
 
 ## Collected health packs can reappear prematurely
 
-**Status: Confirmed, pending correction.**
+**Status: Corrected and tested.**
 
 Collecting a supply-room health pack clears its visible map tile but leaves the underlying terrain tile as a health pack. When a guard walks away from that square, the terrain entry is restored and the same health pack can be collected again before the next scheduled restock.
 
 Reproduced using the compiled gameplay routines in public 4.47 and the current Windows development build. This occupancy and collection defect is independent of the TH-04 supply restocking timer.
+
+Collection now clears both map layers using the existing replacement routine. Native regression tests verified that guard movement and death cannot restore a collected pack prematurely, and that the scheduled refill works. The maintainer accepted the correction after successful interactive gameplay and mission completion. Further gameplay and difficulty-level testing may reveal additional defects.
 
 ## Supply restocking can overwrite living guard markers
 
