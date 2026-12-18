@@ -1889,6 +1889,7 @@ Label_02E2:
 
         Private Sub PrepareSavedOccupancy(saved As SavedGame)
             saved.Occupancy = New OpponentPositions(saved.Guards)
+            RepairSavedSupplyOpponentMarkers(saved)
             Dim boss As chall = saved.Guards(1)
             If Not boss.IsMaster Then Return
 
@@ -1908,6 +1909,20 @@ Label_02E2:
             If occupant IsNot Nothing AndAlso saved.VisibleGrid(boss.x, boss.y) = 0 Then
                 saved.VisibleGrid(boss.x, boss.y) = OpponentMarker(occupant, saved.HasKilledBrutus AndAlso saved.HasKilledBrutus2)
             End If
+        End Sub
+
+        Private Sub RepairSavedSupplyOpponentMarkers(saved As SavedGame)
+            For column As Integer = &H2B To &H2F
+                For row As Integer = &HB5 To &HBD
+                    If saved.Terrain(column, row) <> 4 AndAlso saved.Terrain(column, row) <> 0 Then Continue For
+                    Dim visible As Integer = saved.VisibleGrid(column, row)
+                    If visible <> 4 AndAlso visible <> 0 AndAlso Not IsOpponentMarker(visible) Then Continue For
+                    Dim occupant As chall = saved.Occupancy.Find(column, row, 0)
+                    If occupant Is Nothing Then Continue For
+                    ' Repair only the overlay. The existence of a previously collected pack may be ambiguous.
+                    saved.VisibleGrid(column, row) = OpponentMarker(occupant, saved.HasKilledBrutus AndAlso saved.HasKilledBrutus2)
+                Next
+            Next
         End Sub
 
         Private Sub InstallSavedGame(saved As SavedGame)
@@ -2566,12 +2581,15 @@ Label_02E2:
                 ' Preserve ordinary jitter beyond the threshold. At most one batch is due.
                 supplyRestockElapsedTicks -= duration
                 Me.SGen = CInt(supplyRestockElapsedTicks * SupplyRestockProgressSteps \ duration)
+                Dim positions As OpponentPositions = CurrentOpponentPositions()
                 Dim num As Integer = &H2B
                 Do While True
                     Dim num2 As Integer = &HB5
                     Do
-                        Me.Grid(num, num2) = 4
                         Me.BGrid(num, num2) = 4
+                        Dim occupant As chall = positions.Find(num, num2, 0)
+                        Me.Grid(num, num2) = If(occupant Is Nothing, 4,
+                            OpponentMarker(occupant, Me.HasKilledBrutus AndAlso Me.HasKilledBrutus2))
                         num2 = ((num2 + 1))
                     Loop While (num2 <= &HBD)
                     num = ((num + 1))

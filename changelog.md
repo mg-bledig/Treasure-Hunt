@@ -56,6 +56,12 @@ During acceptance testing the maintainer also reported increased guard activity 
 - Collected health packs now stay collected when guards move across or die on their former squares. The next scheduled restock replenishes them normally. Each pack still restores five health points and plays the original pickup sound.
 - Native compiled regression tests verified collection, guard movement and death, and scheduled replenishment. The maintainer successfully tested the correction during gameplay and completed the mission.
 
+**Supply room restocking and opponent occupancy**
+
+- Restocking replenishes all 45 health packs while preserving living opponent markers, including overlapping guards. Packs become available when the final eligible opponent leaves or dies, and weapon targeting and Audient identification remain accurate.
+- Loading a saved game reconstructs unambiguous opponent markers on supply squares while preserving the recorded health-pack terrain, including ambiguous legacy states. The ten-minute restocking interval and original notification remain.
+- Native regression tests verified overlapping and controlled guards, movement, deaths, targeting, laser and needle target resolution, Audient identification, repeated restocking and legacy save round trips. Accelerated clock tests verified the approved timing threshold. The maintainer successfully completed interactive gameplay and defeated the giant rat. Further gameplay and other difficulty levels may reveal additional issues.
+
 **TH05-A — Gameplay frame stability**
 
 - Prevented nested timer callbacks from running gameplay while an update is already in progress. The game still processes Windows messages for audio, speech, menus, and dialogs.

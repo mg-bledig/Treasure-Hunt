@@ -56,7 +56,7 @@ internal sealed class SupplyTimingTests
     private static void Main(string[] args)
     {
         if (args.Length < 2 || args.Length > 3)
-            throw new ArgumentException("Usage: SupplyTimingTests.exe <game exe> <sounds directory> [--live|--collection]");
+            throw new ArgumentException("Usage: SupplyTimingTests.exe <game exe> <sounds directory> [--live|--collection|--occupancy|--defects|--save]");
 
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         using (var window = new Form())
@@ -66,6 +66,9 @@ internal sealed class SupplyTimingTests
             {
                 case "--live": test.LiveTimer(); break;
                 case "--collection": test.Collection(); break;
+                case "--occupancy": test.Occupancy(); break;
+                case "--defects": test.Collection(); test.Occupancy(); test.LegacySupplyStates(); break;
+                case "--save": test.SaveRoundTrip(); break;
                 case "": test.Accelerated(); break;
                 default: throw new ArgumentException("Unknown test mode.");
             }
@@ -122,6 +125,107 @@ internal sealed class SupplyTimingTests
         Tick(0);
         Check(terrain[44, 184] == 4, "Scheduled replenishment.");
         Console.WriteLine("PASS collection, native guard movement and death, no early reappearance.");
+    }
+
+    private void Occupancy()
+    {
+        Call("BuildWalls");
+        var roster = NewRoster();
+        var first = Guard(roster, 2, 44, 184);
+        var second = Guard(roster, 3, 44, 184);
+        var controlled = Guard(roster, 4, 45, 184);
+        controlled.GetType().GetField("IsBeingControled", Members).SetValue(controlled, true);
+        Call("RestoreOpponentTile", controlled);
+        Reset(60000);
+        Tick(0);
+        Check(grid[44, 184] == 10 && terrain[44, 184] == 4, "Occupied restock.");
+        Check(grid[45, 184] == 4 && terrain[45, 184] == 4, "Controlled guard is not an enemy marker.");
+        var args = new object[] { 44, 184, 0 };
+        Check((int)Call("AudientTile", args) == 10 && (int)args[2] == 4, "Audient identifies opponent over pack.");
+        Check(ReferenceEquals(first, Call("FindNeedleTarget", 44, 184)), "Weapon target order.");
+        Put("px", 44); Put("py", 184);
+        Call("TargetBeep");
+        Check(((DirectSoundSecondaryBuffer8)Read("TargetSound")).GetStatus() != 0, "Target beeper starts.");
+        Put("ALaser", 2);
+        Call("ShootLaser");
+        Check((int)Read("ALaser") == 1 &&
+            (int)first.GetType().GetField("A", Members).GetValue(first) < 500 &&
+            (int)second.GetType().GetField("A", Members).GetValue(second) == 500, "Laser hits priority opponent.");
+        Death(first);
+        Check(grid[44, 184] == 10 && ReferenceEquals(second, Call("FindNeedleTarget", 44, 184)), "Overlapping opponent survives.");
+        Death(second);
+        Check(grid[44, 184] == 4 && terrain[44, 184] == 4, "Last opponent reveals pack.");
+        Call("TargetBeep");
+        Check(((DirectSoundSecondaryBuffer8)Read("TargetSound")).GetStatus() == 0, "Target beeper stops.");
+        var action = controlled.GetType().GetNestedType("ControlAction", Members);
+        controlled.GetType().GetMethod("ControlChall", Members).Invoke(controlled, new[] { Enum.Parse(action, "north") });
+        Check(grid[45, 184] == 4 && terrain[45, 184] == 4, "Controlled guard movement preserves pack.");
+        Check(PackCount() == 45, "All 45 packs available.");
+        var moving = Guard(roster, 2, 44, 184);
+        Reset(60000);
+        Tick(0);
+        Check(grid[44, 184] == 10 && PackCount() == 44 && Progress == 0, "Repeat restock with live guard.");
+        moving.GetType().GetMethod("Move", Members).Invoke(moving, null);
+        Check(grid[44, 184] == 4 && terrain[44, 184] == 4, "Last opponent moving away reveals pack.");
+        Console.WriteLine("PASS restocking, overlapping opponents, controlled guard, needle resolution, Audient, deaths and repeated batches.");
+    }
+
+    private void LegacySupplyStates()
+    {
+        var roster = NewRoster();
+        Guard(roster, 1, 100, 150);
+        Guard(roster, 2, 44, 184);
+        var controlled = Guard(roster, 3, 45, 184);
+        controlled.GetType().GetField("IsBeingControled", Members).SetValue(controlled, true);
+        var saved = Activator.CreateInstance(gameType.GetNestedType("SavedGame", Members), true);
+        Action<string, object> set = (name, value) => saved.GetType().GetField(name, Members).SetValue(saved, value);
+        var visible = (int[,])grid.Clone();
+        var underlying = (int[,])terrain.Clone();
+        visible[43, 184] = 0; underlying[43, 184] = 0;
+        visible[44, 184] = 4; underlying[44, 184] = 4;
+        visible[45, 184] = 0; underlying[45, 184] = 4;
+        visible[46, 184] = 10; underlying[46, 184] = 4;
+        set("VisibleGrid", visible); set("Terrain", underlying); set("Guards", roster);
+        set("IsControling", true); set("WControl", 3L);
+        Call("PrepareSavedOccupancy", saved);
+        Check(underlying[43, 184] == 0, "Collected terrain remains empty.");
+        Check(visible[44, 184] == 10 && underlying[44, 184] == 4, "Unambiguous overwritten marker.");
+        Check(visible[45, 184] == 0 && underlying[45, 184] == 4, "Ambiguous controlled state retained.");
+        Check(visible[46, 184] == 10 && underlying[46, 184] == 4, "Ambiguous stale marker retained.");
+        Console.WriteLine("PASS staged legacy supply tiles, including ambiguous cases.");
+    }
+
+    // Supply the path to a disposable legacy save, never a player's live save.
+    private void SaveRoundTrip()
+    {
+        string input = Environment.GetEnvironmentVariable("TH_SUPPLY_LEGACY_FIXTURE");
+        if (string.IsNullOrEmpty(input)) throw new InvalidOperationException("Missing disposable save fixture.");
+        Put("stuff", "nnothing.wav|nsnake.wav|nsword.wav|ncartrige.wav|nhealth.wav|nportal.wav|nvault.wav|nwall.wav|nchest.wav|npanel1.wav|nguard.wav|nbomb.wav|nwater.wav|nlaser.wav|nmissile.wav|nrmissile.wav|nglmissile.wav|nmine.wav|ncmine.wav|ngmine.wav|nreflector.wav|nmachine.wav|nmouse.wav|nnothing.wav|ncdoor.wav|nodoor.wav|ncldoor.wav|ngkey.wav|nbrutus.wav|ncontrol.wav".Split('|'));
+        var saved = Call("ReadSavedGame", input);
+        Call("ValidateSavedGame", saved);
+        var savedType = saved.GetType();
+        var underlying = (int[,])savedType.GetField("Terrain", Members).GetValue(saved);
+        var visible = (int[,])savedType.GetField("VisibleGrid", Members).GetValue(saved);
+        underlying[43, 181] = visible[43, 181] = 0;
+        underlying[43, 182] = visible[43, 182] = 4;
+        savedType.GetField("SGen", Members).SetValue(saved, 23456);
+        Call("PrepareSavedGame", saved);
+        Call("InstallSavedGame", saved);
+        Check(Progress == 23456, "Legacy progress.");
+        string output = input + ".roundtrip";
+        var serialize = (Action<int>)Delegate.CreateDelegate(typeof(Action<int>), game, gameType.GetMethod("SerializeSave", Members));
+        try
+        {
+            Call("WriteSaveTransaction", output, serialize);
+            var loaded = Call("ReadSavedGame", output);
+            Call("ValidateSavedGame", loaded);
+            Call("PrepareSavedGame", loaded);
+            Call("InstallSavedGame", loaded);
+            var finalTerrain = (int[,])Read("BGrid");
+            Check(finalTerrain[43, 181] == 0 && finalTerrain[43, 182] == 4 && Progress == 23456, "New save retains collected and ambiguous packs and timing.");
+        }
+        finally { if (File.Exists(output)) File.Delete(output); }
+        Console.WriteLine("PASS actual legacy parser, staged installation, serializer and new save reload.");
     }
 
     private void Accelerated()
