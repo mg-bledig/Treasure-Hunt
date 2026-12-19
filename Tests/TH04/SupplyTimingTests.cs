@@ -56,7 +56,7 @@ internal sealed class SupplyTimingTests
     private static void Main(string[] args)
     {
         if (args.Length < 2 || args.Length > 3)
-            throw new ArgumentException("Usage: SupplyTimingTests.exe <game exe> <sounds directory> [--live|--collection|--occupancy|--defects|--save]");
+            throw new ArgumentException("Usage: SupplyTimingTests.exe <game exe> <sounds directory> [--live|--collection|--occupancy|--defects|--save|--mind|--mind-live|--mind-save]");
 
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         using (var window = new Form())
@@ -69,10 +69,252 @@ internal sealed class SupplyTimingTests
                 case "--occupancy": test.Occupancy(); break;
                 case "--defects": test.Collection(); test.Occupancy(); test.LegacySupplyStates(); break;
                 case "--save": test.SaveRoundTrip(); break;
+                case "--mind": test.MindControlTiming(); break;
+                case "--mind-live": test.LiveMindControl(); break;
+                case "--mind-save": test.MindControlSaveRoundTrip(); break;
                 case "": test.Accelerated(); break;
                 default: throw new ArgumentException("Unknown test mode.");
             }
         }
+    }
+
+    private object StartMindControl()
+    {
+        Call("BuildWalls");
+        var roster = NewRoster();
+        Put("px", 44);
+        Put("py", 183);
+        Put("IsFull", true);
+        Put("AControl", 3);
+        Put("WPos", 6);
+        var guard = Guard(roster, 2, 44, 184);
+        Call("UseControler");
+        Check((bool)Read("IsLaunchingControl") && (int)Read("AControl") == 2, "MCB launch and ammunition.");
+        Put("controlLaunchTracker", 20);
+        Call("ProjectControl");
+        Check((bool)Read("IsControling") && (long)Read("WControl") == 2 && (int)Read("SControl") == 0 &&
+            !(bool)Read("IsLaunchingControl"), "Successful native MCB impact.");
+        Check((bool)guard.GetType().GetField("IsBeingControled", Members).GetValue(guard), "Guard takes control state.");
+        return guard;
+    }
+
+    private bool MindActive { get { return (bool)Read("IsControling"); } }
+    private int MindCheckpoint { get { return (int)Read("SControl"); } }
+    private long MindProgress { get { return (long)Read("mindControlCheckpointProgress"); } }
+    private void MindTick(long timestamp) { Call("EndControl", timestamp); }
+
+    private void MindControlTiming()
+    {
+        var guard = StartMindControl();
+        var health = guard.GetType().GetField("A", Members);
+        var globals = assembly.GetType("th.THConstVars", true);
+        foreach (float difficulty in new[] { 1f, 2f, 3f, 4f })
+        {
+            globals.GetField("Difficulty", Members).SetValue(null, difficulty);
+            if (!MindActive) guard = StartMindControl();
+            MindTick(0);
+            long last = 0;
+            for (int checkpoint = 1; checkpoint <= 61; checkpoint++)
+            {
+                long due = (checkpoint * 97 * frequency + 60) / 61;
+                while (last + frequency / 7 < due - 1)
+                {
+                    last += frequency / 7;
+                    MindTick(last);
+                }
+                MindTick(due - 1);
+                Check(MindActive && MindCheckpoint == checkpoint - 1 && (int)health.GetValue(guard) == 500, "Before checkpoint " + checkpoint);
+                MindTick(due);
+                last = due;
+                if (checkpoint < 61)
+                    Check(MindActive && MindCheckpoint == checkpoint, "Checkpoint " + checkpoint);
+            }
+            Check(!MindActive && MindCheckpoint == 0 && (long)Read("WControl") == 0 && (int)health.GetValue(guard) == 0,
+                "Exact 97-second release and death state.");
+            guard.GetType().GetMethod("ChallDied", Members).Invoke(guard, null);
+            Check((bool)guard.GetType().GetField("IsDeadValid", Members).GetValue(guard), "Normal death processing.");
+        }
+        guard = StartMindControl();
+        MindTick(0);
+        MindTick(frequency * 7 / 1000);
+        MindTick(frequency * 19 / 1000);
+        Check(MindProgress == frequency * 19 / 1000 * 61, "Fractional jitter.");
+        MindTick(frequency * 269 / 1000);
+        long before = MindProgress;
+        MindTick(frequency * 520 / 1000);
+        Check(MindProgress == before, "251 ms stall excluded.");
+        Call("SuspendElapsedTiming");
+        MindTick(50 * frequency);
+        Check(MindProgress == before, "Pause/menu/load suspension preserves progress.");
+        Put("WPos", 0);
+        MindTick(50 * frequency + frequency / 10);
+        Check(MindProgress > before && MindActive, "Other weapon does not suspend enchantment.");
+        Put("WPos", 6);
+        Check((bool)Call("inMindOfGuard"), "Reselect MCB retains target.");
+        var enemy = Guard((Array)Read("challs"), 3, 45, 184);
+        var move = guard.GetType().GetNestedType("ControlAction", Members);
+        guard.GetType().GetMethod("ControlChall", Members).Invoke(guard, new[] { Enum.Parse(move, "east") });
+        Check((int)guard.GetType().GetField("x", Members).GetValue(guard) == 45, "Controlled movement.");
+        int ammo = (int)Read("AControl");
+        long beforeAttack = MindProgress;
+        Put("pressedActionButtonInLastTick", false);
+        Call("UseWeapon");
+        Check((int)health.GetValue(enemy) < 500 && (int)Read("AControl") == ammo &&
+            MindActive && MindProgress == beforeAttack, "Controlled fire damages enemy without renewing or consuming a charge.");
+        // Check dispatch eligibility without acquiring the physical keyboard.
+        var keyLock = globals.GetField("CannotDoKeydown", Members);
+        Call("SuspendElapsedTiming");
+        Call("updateFrame");
+        Check(Read("mindControlLastTimestamp") != null, "Eligible outer frame updates mind control.");
+        Put("gameplayFrameActive", true);
+        long nestedSample = (long)Read("mindControlLastTimestamp");
+        long nestedProgress = MindProgress;
+        Call("updateFrame");
+        Check((long)Read("mindControlLastTimestamp") == nestedSample && MindProgress == nestedProgress, "Nested frame does not sample time.");
+        var timer = (Timer)gameType.GetProperty("Timer1", Members).GetValue(game, null);
+        int nestedCallbacks = 0;
+        EventHandler observer = delegate
+        {
+            nestedCallbacks++;
+            Check((long)Read("mindControlLastTimestamp") == nestedSample && MindProgress == nestedProgress, "Audio-pumped nested timer must not advance control.");
+        };
+        timer.Tick += observer;
+        timer.Start();
+        try
+        {
+            var audio = assembly.GetType("th.DXSound", true);
+            audio.GetMethod("PlaySound", Members).Invoke(null, new object[] { Read("RadioSound"), true, false, false, 0, 0, "", true });
+        }
+        finally
+        {
+            timer.Stop();
+            timer.Tick -= observer;
+        }
+        Check(nestedCallbacks > 0, "Native nested audio callbacks.");
+        Console.WriteLine("PASS controlled movement and fire, {0} nested audio-pumped timer callbacks.", nestedCallbacks);
+        Put("gameplayFrameActive", false);
+        keyLock.SetValue(null, true);
+        Call("updateFrame");
+        Check(Read("mindControlLastTimestamp") == null && MindProgress == nestedProgress, "Input lock suspends timing.");
+        Put("IsLaunchingNeedle", true);
+        Put("needleTracker", 0);
+        Call("updateFrame");
+        Check(Read("mindControlLastTimestamp") != null, "Projectile exception allows timing.");
+        Put("IsLaunchingNeedle", false);
+        keyLock.SetValue(null, false);
+        Call("pauseOrUnpauseGame");
+        Call("updateFrame");
+        Check(Read("mindControlLastTimestamp") == null && (bool)Read("IsInPauseState"), "Explicit pause.");
+        Call("pauseOrUnpauseGame");
+        Check(Read("mindControlLastTimestamp") == null && !(bool)Read("IsInPauseState"), "Resume starts fresh anchor.");
+        Call("disableGameLoop");
+        // Return to a controllable timestamp after the actual dispatch tests.
+        MindTick(50 * frequency + frequency / 10);
+        health.SetValue(guard, 0);
+        long lastTick = 50 * frequency + frequency / 10;
+        while (MindProgress + frequency / 10 * 61 < 97 * frequency)
+        {
+            MindTick(lastTick += frequency / 10);
+            Check(MindActive, "Premature death must wait for checkpoint.");
+        }
+        MindTick(lastTick + frequency / 10);
+        Check(!MindActive, "Death at next checkpoint.");
+        Console.WriteLine("PASS all 61 exact thresholds on four difficulties, native activation/death, jitter, stall, suspend, weapon switching and delayed death.");
+    }
+
+    private void LiveMindControl()
+    {
+        var guard = StartMindControl();
+        var timer = (Timer)gameType.GetProperty("Timer1", Members).GetValue(game, null);
+        var watch = Stopwatch.StartNew();
+        int callbacks = 0, checkpoints = 0;
+        long firstSample = 0;
+        double elapsed = 0;
+        timer.Tick += delegate
+        {
+            callbacks++;
+            if (firstSample == 0 && Read("mindControlLastTimestamp") != null)
+                firstSample = (long)Read("mindControlLastTimestamp");
+            checkpoints = Math.Max(checkpoints, MindCheckpoint);
+            if (!MindActive)
+            {
+                elapsed = (Stopwatch.GetTimestamp() - firstSample) / (double)frequency;
+                Check(firstSample != 0 && elapsed >= 97 && checkpoints == 60 &&
+                    (int)guard.GetType().GetField("A", Members).GetValue(guard) == 0, "Native expiry threshold.");
+                timer.Stop();
+                Application.ExitThread();
+            }
+            if (watch.Elapsed.TotalSeconds > 125) throw new TimeoutException("Native mind control exceeded deadline.");
+        };
+        timer.Start();
+        Application.Run();
+        Check(elapsed >= 97, "Live expiry.");
+        Console.WriteLine("PASS native Windows gameplay timer: {0:F3} seconds, {1} callbacks, {2} progress checkpoints plus final release.", elapsed, callbacks, checkpoints);
+    }
+
+    private void MindControlSaveRoundTrip()
+    {
+        string input = Environment.GetEnvironmentVariable("TH_SUPPLY_LEGACY_FIXTURE");
+        if (string.IsNullOrEmpty(input)) throw new InvalidOperationException("Missing disposable save fixture.");
+        Put("stuff", "nnothing.wav|nsnake.wav|nsword.wav|ncartrige.wav|nhealth.wav|nportal.wav|nvault.wav|nwall.wav|nchest.wav|npanel1.wav|nguard.wav|nbomb.wav|nwater.wav|nlaser.wav|nmissile.wav|nrmissile.wav|nglmissile.wav|nmine.wav|ncmine.wav|ngmine.wav|nreflector.wav|nmachine.wav|nmouse.wav|nnothing.wav|ncdoor.wav|nodoor.wav|ncldoor.wav|ngkey.wav|nbrutus.wav|ncontrol.wav".Split('|'));
+        StartMindControl();
+        MindTick(0);
+        MindTick(frequency / 4);
+        long progress = MindProgress;
+        Call("disableGameLoop");
+        try
+        {
+            Call("ReadSavedGame", input + ".missing");
+            throw new InvalidOperationException("Missing save unexpectedly loaded.");
+        }
+        catch (TargetInvocationException ex)
+        {
+            if (!(ex.InnerException is FileNotFoundException)) throw;
+        }
+        MindTick(10 * frequency);
+        Check(MindActive && MindProgress == progress && (long)Read("WControl") == 2, "Failed load retains target and fractional progress.");
+
+        foreach (int checkpoint in new[] { 0, 30, 60 })
+        {
+            var saved = Call("ReadSavedGame", input);
+            var type = saved.GetType();
+            Action<string, object> set = (name, value) => type.GetField(name, Members).SetValue(saved, value);
+            var guards = (Array)type.GetField("Guards", Members).GetValue(saved);
+            var guard = guards.GetValue(2);
+            var guardType = guard.GetType();
+            guardType.GetField("A", Members).SetValue(guard, 50);
+            guardType.GetField("IsDeadValid", Members).SetValue(guard, false);
+            guardType.GetField("IsBeingControled", Members).SetValue(guard, true);
+            set("IsControling", true);
+            set("WControl", 2L);
+            set("SControl", checkpoint);
+            Call("ValidateSavedGame", saved);
+            Call("PrepareSavedGame", saved);
+            Call("InstallSavedGame", saved);
+            Check(MindActive && MindCheckpoint == checkpoint && MindProgress == 0 && Read("mindControlLastTimestamp") == null,
+                "Successful legacy load initializes fresh partial checkpoint.");
+            string output = input + ".mind-roundtrip";
+            var serialize = (Action<int>)Delegate.CreateDelegate(typeof(Action<int>), game, gameType.GetMethod("SerializeSave", Members));
+            try
+            {
+                Call("WriteSaveTransaction", output, serialize);
+                var loaded = Call("ReadSavedGame", output);
+                Call("ValidateSavedGame", loaded);
+                Call("PrepareSavedGame", loaded);
+                Call("InstallSavedGame", loaded);
+                Check(MindActive && MindCheckpoint == checkpoint && MindProgress == 0 && (long)Read("WControl") == 2,
+                    "New save retained active control.");
+            }
+            finally { if (File.Exists(output)) File.Delete(output); }
+            MindTick(0);
+            long due = (97 * frequency + 60) / 61;
+            for (long t = frequency / 4; t < due - 1; t += frequency / 4) MindTick(t);
+            MindTick(due - 1);
+            Check(MindActive && MindCheckpoint == checkpoint, "Loaded checkpoint before boundary.");
+            MindTick(due);
+            Check(checkpoint == 60 ? !MindActive : MindActive && MindCheckpoint == checkpoint + 1, "Loaded checkpoint advances or expires.");
+        }
+        Console.WriteLine("PASS failed-load preservation and actual legacy parser, staged installation, serialization and reload at checkpoints 0, 30 and 60.");
     }
 
     private Array NewRoster()

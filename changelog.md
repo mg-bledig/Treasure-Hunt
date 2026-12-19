@@ -62,6 +62,13 @@ During acceptance testing the maintainer also reported increased guard activity 
 - Loading a saved game reconstructs unambiguous opponent markers on supply squares while preserving the recorded health-pack terrain, including ambiguous legacy states. The ten-minute restocking interval and original notification remain.
 - Native regression tests verified overlapping and controlled guards, movement, deaths, targeting, laser and needle target resolution, Audient identification, repeated restocking and legacy save round trips. Accelerated clock tests verified the approved timing threshold. The maintainer successfully completed interactive gameplay and defeated the giant rat. Further gameplay and other difficulty levels may reveal additional issues.
 
+**TH-04 — Mind controller duration (Stage 3C)**
+
+- The Mental Capacity Breacher now lasts 97 seconds of eligible gameplay time, close to the previously measured 97.43 seconds. The original 61 health-check checkpoints, guard release, death processing, ammunition use and sound cues are preserved.
+- Pauses and menus suspend timing. Weapon switching retains the active enchantment and its progress. The original hostile targeting and player vulnerability remain.
+- The original save format remains compatible, including completed checkpoint progress. Successful loads start a fresh partial checkpoint interval, and failed loads preserve existing elapsed progress.
+- Automated checks passed all 61 checkpoint thresholds on all four difficulty settings. Native Windows timer delivery completed the full duration in 97.015 seconds across 6,125 callbacks. Combat, audio, recruitment, save/load and earlier timing regressions passed, followed by successful interactive acceptance testing.
+
 **TH05-A — Gameplay frame stability**
 
 - Prevented nested timer callbacks from running gameplay while an update is already in progress. The game still processes Windows messages for audio, speech, menus, and dialogs.

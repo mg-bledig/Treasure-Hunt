@@ -37,3 +37,33 @@ Restocking now uses the existing per-square opponent index to preserve visible l
 The original documentation describes C as reporting patrol guards on alert. In public 4.47 and the current development version, `sayNumAlert` announces the global `NumAlert` counter, which is maintained by individual guard combat transitions. It does not count all nearby living guards. Hearing zero or two while multiple guards are nearby can be consistent with the documented command.
 
 The legacy save format stores `NumAlert` separately from individual guard fighting states. Loading does not independently reconcile the counter with those states. An inconsistent saved counter could therefore produce an inaccurate announcement. No such inconsistency has yet been reproduced through normal gameplay or established as the cause of the maintainer's observations. Investigate legitimate combat transitions and save/load consistency before proposing a correction. Preserve the documented command semantics.
+
+## Mind controller duration depends on timer callbacks
+
+**Status: Corrected and tested (TH-04 Stage 3C).**
+
+The original callback-based duration measured approximately 97.43 seconds despite its nominal 60-second design. The approved monotonic clock preserves the experienced gameplay with a 97-second duration and 61 original logical checkpoints. Automated thresholds passed on all four difficulties, native timer delivery measured 97.015 seconds, and the maintainer completed interactive acceptance testing. The existing release sequence and hostile targeting remain.
+
+## Mind controller release after premature guard death
+
+**Status: Confirmed, deferred.**
+
+The control effect remains active until its next duration checkpoint if a controlled guard dies before expiration. The guard's death routine can clear its controlled flag before the global control reference is released. Stage 3C deliberately retains the checkpoint-based health check and existing release sequence. Investigate immediate release separately, including listener position, weapon dispatch, death audio, occupancy and accessibility effects.
+
+## Mind controller saved-state validation
+
+**Status: Validation omissions confirmed; gameplay impact unconfirmed.**
+
+The legacy save stores the global control state and checkpoint counter separately from the individual controlled-guard flag. The loader checks the roster index but does not reconcile these states, and does not explicitly reject negative `SControl` values. A negative checkpoint value can extend the effect; inconsistent control flags may cause incorrect behaviour. The Stage 3C clock initializes its transient progress after successful loading, while preserving the existing serialized checkpoint representation. Investigate valid legacy states and safe validation rules separately before altering acceptance criteria.
+
+## Positional audio when the physical player is attacked during mind control
+
+**Status: Requires separate investigation and interactive verification.**
+
+In public 4.47 and the current development version, hostile guards target the player's physical coordinates while the DirectSound listener follows the controlled guard. Player-hit sounds originate at the physical player's position, so the spatial audio perspective may make attacks against the player difficult to monitor while controlling a distant guard. Investigate audibility and directional information using interactive headphone testing. Preserve original hostile targeting, vulnerability, damage and difficulty.
+
+## Listener position after switching weapons during mind control
+
+**Status: Requires separate investigation and interactive verification.**
+
+Switching away from the MCB returns movement control to the physical player while the enchantment remains active. In both versions, `SetC` and related positional audio calculations use the controlled guard's coordinates whenever `IsControling` remains true, even when the MCB is no longer selected. Investigate the resulting listening perspective, directional cues and transition behaviour with interactive headphone testing before proposing a correction. Preserve the existing duration and weapon-switching mechanics.

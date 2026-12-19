@@ -1508,32 +1508,42 @@ Label_02E2:
             THF.F.Text = (Me.DefCaption & ": Registered to Open-Source")
         End Sub
 
-        Private Sub EndControl()
-            If Me.IsControling Then
-                Dim wControl As Integer
-                If (controlTracker * frameTime >= 1000) Then
-                    controlTracker = 0
-                    If ((Me.SControl >= 60) Or (Me.challs(CInt(Me.WControl)).A <= 0)) Then
-                        Me.IsControling = False
-                        Me.SControl = 0
-                        Me.challs(CInt(Me.WControl)).IsBeingControled = False
-                        If Not Me.challs(CInt(Me.WControl)).IsMaster Then
-                            Me.challs(CInt(Me.WControl)).A = 0
-                        Else
-                            wControl = CInt(Me.WControl)
-                            Me.challs(wControl).A = ((Me.challs(wControl).A - 5))
-                        End If
-                        Dim released As chall = Me.challs(CInt(Me.WControl))
-                        If Not released.IsLivingOpponent Then RestoreOpponentTile(released)
-                        RefreshOpponent(released)
-                        Me.WControl = 0
-                    Else
-                        Me.SControl = ((Me.SControl + 1))
-                    End If
-                Else
-                    wControl = 7
-                    controlTracker += 1
+        Private Sub ResetMindControlTiming()
+            mindControlLastTimestamp = Nothing
+            mindControlCheckpointProgress = 0
+        End Sub
+
+        Private Sub EndControl(timestamp As Long)
+            If Not Me.IsControling Then Return
+
+            If mindControlLastTimestamp.HasValue Then
+                Dim elapsed As Long = timestamp - mindControlLastTimestamp.Value
+                If elapsed >= 0 AndAlso elapsed <= Stopwatch.Frequency * MindControlStallMilliseconds \ 1000 Then
+                    ' Scale by the checkpoint count so the fractional intervals sum to exactly the duration.
+                    mindControlCheckpointProgress += elapsed * MindControlCheckpointCount
                 End If
+            End If
+            mindControlLastTimestamp = timestamp
+            Dim checkpointThreshold As Long = Stopwatch.Frequency * MindControlDurationSeconds
+            If mindControlCheckpointProgress < checkpointThreshold Then Return
+            mindControlCheckpointProgress -= checkpointThreshold
+
+            Dim released As chall = Me.challs(CInt(Me.WControl))
+            If Me.SControl >= MindControlCheckpointCount - 1 OrElse released.A <= 0 Then
+                Me.IsControling = False
+                Me.SControl = 0
+                released.IsBeingControled = False
+                If Not released.IsMaster Then
+                    released.A = 0
+                Else
+                    released.A -= 5
+                End If
+                If Not released.IsLivingOpponent Then RestoreOpponentTile(released)
+                RefreshOpponent(released)
+                Me.WControl = 0
+                ResetMindControlTiming()
+            Else
+                Me.SControl += 1
             End If
         End Sub
 
@@ -1930,6 +1940,7 @@ Label_02E2:
             Me.IsFirstTimeLoading = saved.IsFirstTimeLoading
             Me.IsControling = saved.IsControling
             Me.SControl = saved.SControl
+            ResetMindControlTiming()
             Me.WControl = saved.WControl
             Me.AControl = saved.AControl
             Me.UnlimitedHealth = saved.UnlimitedHealth
@@ -3321,6 +3332,8 @@ Label_02E2:
             Me.HasKilledBrutus2 = False
             RestoreSupplyRestockTiming(0)
             Me.IsControling = False
+            Me.SControl = 0
+            ResetMindControlTiming()
             Me.AControl = 0
             Me.WControl = 0
         End Sub
@@ -4553,7 +4566,7 @@ Label_02E2:
             Me.GenHealth(Stopwatch.GetTimestamp())
             Me.TSSRooms()
             Me.FindPassage(False)
-            Me.EndControl()
+            Me.EndControl(Stopwatch.GetTimestamp())
             Me.ProjectControl()
             Me.ProjectNeedle()
             Me.StartMusic()
@@ -4803,7 +4816,7 @@ Label_02E2:
                             If target IsNot Nothing Then
                                 target.GetReadyForControl()
                                 Me.WControl = target.OpponentSlot
-                                controlTracker = 0
+                                ResetMindControlTiming()
                                 Me.SControl = 0
                                 Me.IsLaunchingControl = False
                                 Me.IsControling = True
@@ -4910,6 +4923,7 @@ Label_02E2:
             SuspendMissionCountdowns()
             reflectorLastTimestamp = Nothing
             supplyRestockLastTimestamp = Nothing
+            mindControlLastTimestamp = Nothing
         End Sub
 
         Private Sub SuspendMissionCountdowns()
@@ -6592,7 +6606,12 @@ Label_02E2:
         Private needleTracker As Integer
         Private escapeCountdown As MissionCountdownClock
         Private machineCountdown As MissionCountdownClock
-        Private controlTracker As Integer
+        ' The nominal 60-second effect lasted approximately 97.43 seconds under native timer delivery.
+        Private Const MindControlDurationSeconds As Integer = 97
+        Private Const MindControlCheckpointCount As Integer = 61
+        Private Const MindControlStallMilliseconds As Integer = 250
+        Private mindControlCheckpointProgress As Long
+        Private mindControlLastTimestamp As Long?
         Private tooCloseToMachineTracker As Integer
         Private controlLaunchTracker As Integer
         ' The directions the player can swim in

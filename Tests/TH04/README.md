@@ -1,6 +1,6 @@
 # Supply room timing verification
 
-Build Treasure Hunt for Debug x86 first. The test uses the actual compiled game methods and native DirectSound from a separate console process. It plays brief game sounds and reads volume settings. It does not write saves or initiate the updater.
+Build Treasure Hunt for Debug x86 first. The test uses the actual compiled game methods and native DirectSound from a separate console process. It plays brief game sounds and reads volume settings. Only the explicit save verification modes write disposable round-trip files. The updater is never invoked.
 
 From the repository root in PowerShell:
 
@@ -27,3 +27,23 @@ To run the full native Windows timer test, allow at least ten minutes:
 ```
 
 The live test runs the game's actual timer and outer frame dispatcher with a stationary fixture outside the supply room. The first batch must contain 45 packs at or after 600 seconds of eligible time, followed by no duplicate notification.
+
+## Mind controller timing verification
+
+Use the same compiled harness for Stage 3C.
+
+```powershell
+& "$work\SupplyTimingTests.exe" $game $sounds --mind
+& "$work\SupplyTimingTests.exe" $game $sounds --mind-live
+```
+
+The accelerated tests check all 61 checkpoints, the exact 97-second threshold, the four difficulty settings, activation, death, jitter, stalls, weapon switching, pause, projectile eligibility and nested-frame protection. The native test uses the actual gameplay timer for the full duration, without acquiring the physical keyboard.
+
+For save compatibility tests, use an existing disposable copy of a valid legacy save. The harness creates and removes a separate round-trip file beside that copy.
+
+```powershell
+$env:TH_SUPPLY_LEGACY_FIXTURE = (Resolve-Path 'path-to-disposable-copy.ths').Path
+& "$work\SupplyTimingTests.exe" $game $sounds --mind-save
+```
+
+This verifies preservation of in-memory fractional progress on a failed staged load, initialization on successful loads and round trips at checkpoints 0, 30 and 60.
