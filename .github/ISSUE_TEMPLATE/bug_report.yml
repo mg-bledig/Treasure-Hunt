@@ -1,0 +1,47 @@
+name: Report a bug
+description: Report a problem in Treasure-Hunt.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If you find an issue describing the same problem, you can add your details there.
+        Reports are public. Remove personal details from any logs or attachments you share.
+  - type: input
+    id: version
+    attributes:
+      label: Game version or build
+      description: Give the release number, branch, or commit if you know it. Otherwise enter "Not sure".
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "For example, Windows 11"
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: What were you doing when the problem occurred?
+      description: |
+        Which room or area were you in, and what were you trying to do? Include your location and facing direction if known. For save or load problems, mention the slot and whether it was an older save.
+        List the steps or keys you used. A one-time problem is worth reporting too.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include any message you heard or saw and whether the problem happens again.
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Relevant setup (optional)
+      description: "For sound or control issues, include your audio device, screen reader, or any custom key bindings if relevant. Mention a sound mod if you use one."
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Error message, log, or attachment (optional)
+      description: Paste any relevant error text here. You can also attach a short log or recording if it helps explain the issue.
