@@ -69,6 +69,13 @@ During acceptance testing the maintainer also reported increased guard activity 
 - The original save format remains compatible, including completed checkpoint progress. Successful loads start a fresh partial checkpoint interval, and failed loads preserve existing elapsed progress.
 - Automated checks passed all 61 checkpoint thresholds on all four difficulty settings. Native Windows timer delivery completed the full duration in 97.015 seconds across 6,125 callbacks. Combat, audio, recruitment, save/load and earlier timing regressions passed, followed by successful interactive acceptance testing.
 
+**TH-04 — Water checkpoint timing (Stage 4A)**
+
+- Underwater health depletion, automatic sinking and surface recovery now share a 1,600 ms elapsed-time checkpoint, preserving the historically experienced pace. The original damage and recovery amounts, maximum depth, swimming sounds and water-exit health restoration remain.
+- Pauses, menus and stalled updates do not advance water timing. Successful loading starts a fresh checkpoint interval, while failed loading preserves progress. The original save format remains compatible.
+- Native Windows testing measured a previous mean of 1,603.367 ms and a corrected mean of 1,599.923 ms. Automated water mechanics checks passed on all four difficulty settings, along with earlier gameplay regressions.
+- Interactive acceptance confirmed shallow and deep damage, sinking to 30 feet, drowning, surface recovery, underwater pause/resume, entry-health restoration, the original low-health radio warning and successful underwater save/load.
+
 **TH05-A — Gameplay frame stability**
 
 - Prevented nested timer callbacks from running gameplay while an update is already in progress. The game still processes Windows messages for audio, speech, menus, and dialogs.

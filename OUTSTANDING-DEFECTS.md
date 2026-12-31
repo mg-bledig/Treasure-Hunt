@@ -67,3 +67,45 @@ In public 4.47 and the current development version, hostile guards target the pl
 **Status: Requires separate investigation and interactive verification.**
 
 Switching away from the MCB returns movement control to the physical player while the enchantment remains active. In both versions, `SetC` and related positional audio calculations use the controlled guard's coordinates whenever `IsControling` remains true, even when the MCB is no longer selected. Investigate the resulting listening perspective, directional cues and transition behaviour with interactive headphone testing before proposing a correction. Preserve the existing duration and weapon-switching mechanics.
+
+## Water checkpoint depends on timer callbacks (TH-04 Stage 4A)
+
+**Status: Corrected and tested (TH-04 Stage 4A).**
+
+The original 101-callback checkpoint governs underwater damage, sinking and surface recovery. Dedicated native timer testing of the previous playable version measured a mean of 1,603.367 ms across 14 intervals after the first checkpoint. The approved 1,600 ms monotonic interval measured 1,599.923 ms under the same fixture. The original shared checkpoint sequence, health amounts, depth limits, swimming audio, guard attacks, and unlimited-health behaviour remain. The maintainer confirmed successful interactive testing, including drowning, sinking to 30 feet, surface recovery, underwater pause/resume at 15 feet and 468 HP, restoration of 678 entry HP, the low-health radio warning and successful underwater save/load. Stage 4B remains pending.
+
+## Water state initialization and saved-game compatibility (TH-04 Stage 4B)
+
+**Status: Confirmed persistence omissions; runtime consequences require separate investigation.**
+
+Public 4.47 and the Windows development version save the player's water flag, depth, health and entry-health value (`WH`), but omit `IsResting` and `DidNotSwim`. They also omit the partial water checkpoint. Consequently a surface save can be interpreted according to the previous session's transient resting state, and sinking progress can differ after loading. New-game initialization does not explicitly reset all of the old transient water variables. Stage 4A initializes only its new clock on successful loading and new-game initialization, preserves the existing flag and idle-counter behaviour, and retains the partial checkpoint phase across land and water transitions. Investigate legitimate saved states and initialization separately without changing the legacy format.
+
+## Water exit health restoration and surface recovery overshoot
+
+**Status: Existing behaviour confirmed; design intent requires separate review.**
+
+Leaving water assigns the recorded entry health (`WH`) to the player, potentially restoring damage received from guards during the excursion. Surface recovery adds three points whenever health is below `WH`, so can exceed that value by up to two. Both behaviours predate the Windows modifications and are deliberately preserved in Stage 4A.
+
+## Water idle counter and final-fight fallback
+
+**Status: Existing behaviour confirmed; deferred.**
+
+Certain blocked swimming attempts and manual depth commands reset `DidNotSwim`, just as successful horizontal movement does. Preserve this behaviour unless a specific gameplay correction is approved. Separately, the previously identified final-fight water fallback uses `TX` and `TY`, which can be zero; this remains outside Stage 4A.
+
+## Low-health notification and radio interruption
+
+**Status: Accessibility concern, requires interactive verification.**
+
+`CharDied` issues the original `r16.wav` low-health warning at 30 health points or below and rearms it only above 30. The warning is asynchronous and shares the TSS radio buffer, which is stopped whenever another radio message starts. The warning latch is not serialized or explicitly reset on every new session. Investigate missed or interrupted warnings and save/load effects with audible testing. Retain the original warning and death sequence.
+
+## Remaining projectile and machine proximity timing discrepancies
+
+**Status: Confirmed, pending separate TH-04 review.**
+
+The needle and MCB projectiles still advance after 11 and 21 eligible callbacks, respectively, and the machine proximity check uses 101 callbacks. Based on current native window timer delivery, these correspond to approximately 174 ms, 332 ms and 1.6 seconds. Their established gameplay intervals need independent verification before modernization. Do not change machine blast rules or combat balance.
+
+## Other remaining timing concerns
+
+**Status: Requires separate investigation.**
+
+Guard movement, attacks, disengagement and poison damage depend on difficulty-specific activation passes; changing their scheduling could alter combat effectiveness. Conventional firearm cooldowns use wall-clock time (`DateTime.Now`), while narration and positional buffer creation use `GetTickCount` through `MWait(10)`. Investigate monotonic alternatives and rollover behaviour with appropriate combat and accessibility testing. Held music-volume adjustments are callback-based, and their responsiveness requires separate review. Sound-paced movement and playback completion remain intentional gameplay and accessibility mechanisms.

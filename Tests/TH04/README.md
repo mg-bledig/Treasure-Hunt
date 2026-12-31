@@ -47,3 +47,24 @@ $env:TH_SUPPLY_LEGACY_FIXTURE = (Resolve-Path 'path-to-disposable-copy.ths').Pat
 ```
 
 This verifies preservation of in-memory fractional progress on a failed staged load, initialization on successful loads and round trips at checkpoints 0, 30 and 60.
+
+## Water checkpoint timing verification
+
+The same harness supports the original and modernized water checkpoint mechanisms. Run the native timing and mechanics modes against the preserved pre-Stage 4A executable and the candidate using the same sounds.
+
+```powershell
+& "$work\SupplyTimingTests.exe" $game $sounds --water-live
+& "$work\SupplyTimingTests.exe" $game $sounds --water-mechanics
+```
+
+The native fixture records 15 actual checkpoints for shallow depletion, deep depletion and surface recovery. The mechanics comparison covers all four difficulties, sinking, maximum depth, guard attacks, unlimited health, paced swimming, blocked moves, breath and low-health cues, recovery overshoot and water exit.
+
+Run the clock and save verification modes against the corrected build.
+
+```powershell
+& "$work\SupplyTimingTests.exe" $game $sounds --water
+$env:TH_SUPPLY_LEGACY_FIXTURE = (Resolve-Path 'path-to-disposable-copy.ths').Path
+& "$work\SupplyTimingTests.exe" $game $sounds --water-save
+```
+
+These modes check the exact 1,600 ms threshold, the 250 ms safeguard, fractional progress, suspension, projectile eligibility, native nested callbacks and save round trips at depths 0, 1, 10 and 30. They deliberately retain the existing resting and idle-counter persistence behaviour pending Stage 4B.

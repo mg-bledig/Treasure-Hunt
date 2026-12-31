@@ -1067,6 +1067,7 @@ Label_02E2:
             Dim flag4 As Boolean
             If ((Me.Grid(Me.px, Me.py) <> Me.Water) AndAlso Me.IsInWater) Then
                 Me.IsInWater = False
+                waterLastTimestamp = Nothing
                 Me.SubPX = 0
                 Me.SubPY = 0
                 flag = True
@@ -1288,6 +1289,7 @@ Label_02E2:
                     If Not Me.IsFightingLast Then
                         If Not Me.IsInWater Then
                             Me.IsInWater = True
+                            waterLastTimestamp = Nothing
                             Me.BreathSound.Stop()
                             num2 = 0
                             DXSound.smethod_1(Me.JumpInWaterSound, True, False, Me.px, Me.py, num2)
@@ -1468,26 +1470,40 @@ Label_02E2:
             End If
         End Sub
 
-        Private Sub DoIfInWater()
-            If IsInWater Then
-                If waterTracker * frameTime >= 1000 Then
-                    waterTracker = 0
-                    If Not Me.IsResting Then
-                        Me.DidNotSwim = ((Me.DidNotSwim + 1))
-                        If (Me.DidNotSwim >= 2) Then
-                            Me.DepthIncrease()
-                        End If
-                        If (Me.WDepth < 10) Then
-                            Me.SubHealth(10)
-                        Else
-                            Me.SubHealth(20)
-                        End If
-                    ElseIf (Me.h < Me.WH) Then ' If resting
-                        Me.h = ((Me.h + 3))
-                    End If
-                Else ' if waterTracker < tick
-                    waterTracker += 1
+        Private Sub ResetWaterTiming()
+            waterElapsedTicks = 0
+            waterLastTimestamp = Nothing
+        End Sub
+
+        Private Sub DoIfInWater(timestamp As Long)
+            If Not IsInWater Then
+                waterLastTimestamp = Nothing
+                Return
+            End If
+
+            If waterLastTimestamp.HasValue Then
+                Dim elapsed As Long = timestamp - waterLastTimestamp.Value
+                If elapsed >= 0 AndAlso elapsed <= Stopwatch.Frequency * WaterStallMilliseconds \ 1000 Then
+                    waterElapsedTicks += elapsed
                 End If
+            End If
+            waterLastTimestamp = timestamp
+            Dim checkpoint As Long = Stopwatch.Frequency * WaterCheckpointMilliseconds \ 1000
+            If waterElapsedTicks < checkpoint Then Return
+            ' Preserve ordinary jitter without replaying missed checkpoints.
+            waterElapsedTicks -= checkpoint
+            If Not Me.IsResting Then
+                Me.DidNotSwim = ((Me.DidNotSwim + 1))
+                If (Me.DidNotSwim >= 2) Then
+                    Me.DepthIncrease()
+                End If
+                If (Me.WDepth < 10) Then
+                    Me.SubHealth(10)
+                Else
+                    Me.SubHealth(20)
+                End If
+            ElseIf (Me.h < Me.WH) Then ' If resting
+                Me.h = ((Me.h + 3))
             End If
         End Sub
 
@@ -1981,6 +1997,7 @@ Label_02E2:
             Me.GFront = saved.GFront
             Me.IsInWater = saved.IsInWater
             Me.WDepth = saved.WDepth
+            ResetWaterTiming()
             Me.SubPX = saved.SubPX
             Me.SubPY = saved.SubPY
             Me.DoingReflector = saved.DoingReflector
@@ -3312,6 +3329,7 @@ Label_02E2:
             Me.short_3 = 0
             Me.IsDoingGMissile = False
             Me.IsInWater = False
+            ResetWaterTiming()
             Me.WDepth = 0
             Me.SubPX = 0
             Me.SubPY = 0
@@ -4550,7 +4568,7 @@ Label_02E2:
 
         Private Sub OMove_Tick()
             Me.SetC()
-            Me.DoIfInWater()
+            Me.DoIfInWater(Stopwatch.GetTimestamp())
             Me.RemoteControlMissile()
             Me.EndReflector(Stopwatch.GetTimestamp())
             Me.TooCloseToMachine()
@@ -4924,6 +4942,7 @@ Label_02E2:
             reflectorLastTimestamp = Nothing
             supplyRestockLastTimestamp = Nothing
             mindControlLastTimestamp = Nothing
+            waterLastTimestamp = Nothing
         End Sub
 
         Private Sub SuspendMissionCountdowns()
@@ -6602,7 +6621,11 @@ Label_02E2:
         Private reflectorLastTimestamp As Long?
         Private frameTracker As Integer = 0
         Private maxDepth As Integer = 30
-        Private waterTracker As Integer
+        ' The old nominal one-second water checkpoint measured about 1.603 seconds on Windows.
+        Private Const WaterCheckpointMilliseconds As Integer = 1600
+        Private Const WaterStallMilliseconds As Integer = 250
+        Private waterElapsedTicks As Long
+        Private waterLastTimestamp As Long?
         Private needleTracker As Integer
         Private escapeCountdown As MissionCountdownClock
         Private machineCountdown As MissionCountdownClock

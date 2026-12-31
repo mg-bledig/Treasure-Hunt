@@ -56,7 +56,7 @@ internal sealed class SupplyTimingTests
     private static void Main(string[] args)
     {
         if (args.Length < 2 || args.Length > 3)
-            throw new ArgumentException("Usage: SupplyTimingTests.exe <game exe> <sounds directory> [--live|--collection|--occupancy|--defects|--save|--mind|--mind-live|--mind-save]");
+            throw new ArgumentException("Usage: SupplyTimingTests.exe <game exe> <sounds directory> [--live|--collection|--occupancy|--defects|--save|--mind|--mind-live|--mind-save|--water-live|--water|--water-mechanics|--water-save]");
 
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         using (var window = new Form())
@@ -72,10 +72,338 @@ internal sealed class SupplyTimingTests
                 case "--mind": test.MindControlTiming(); break;
                 case "--mind-live": test.LiveMindControl(); break;
                 case "--mind-save": test.MindControlSaveRoundTrip(); break;
+                case "--water-live": test.LiveWaterTiming(); break;
+                case "--water": test.WaterClockTests(); break;
+                case "--water-mechanics": test.WaterMechanics(); break;
+                case "--water-save": test.WaterSaveRoundTrip(); break;
                 case "": test.Accelerated(); break;
                 default: throw new ArgumentException("Unknown test mode.");
             }
         }
+    }
+
+    private void StartWaterFixture()
+    {
+        Call("BuildWalls");
+        NewRoster();
+        Put("px", 100);
+        Put("py", 150);
+        Put("h", 500);
+        grid[100, 150] = terrain[100, 150] = 12;
+        Put("IsInWater", false);
+        Call("Determine");
+        Check((bool)Read("IsInWater") && (int)Read("WDepth") == 1 &&
+            (int)Read("WH") == 500 && !(bool)Read("IsResting"), "Water entry.");
+    }
+
+    private void LiveWaterTiming()
+    {
+        StartWaterFixture();
+        var timer = (Timer)gameType.GetProperty("Timer1", Members).GetValue(game, null);
+        var watch = Stopwatch.StartNew();
+        int callbacks = 0, previousCallbacks = 0, checkpoints = 0, previousHealth = 500;
+        double previous = 0;
+        var intervals = new System.Collections.Generic.List<double>();
+        timer.Tick += delegate
+        {
+            callbacks++;
+            int health = (int)Read("h");
+            if (health != previousHealth)
+            {
+                double now = watch.Elapsed.TotalMilliseconds;
+                int phase = checkpoints / 5;
+                int expected = phase == 0 ? -10 : phase == 1 ? -20 : 3;
+                Check(health - previousHealth == expected, "Native checkpoint health delta.");
+                if (checkpoints != 0) intervals.Add(now - previous);
+                Console.WriteLine("Checkpoint {0}: {1:F3} ms, {2} callbacks, HP delta {3}, depth {4}",
+                    checkpoints + 1, now - previous, callbacks - previousCallbacks, expected, Read("WDepth"));
+                previous = now;
+                previousCallbacks = callbacks;
+                previousHealth = health;
+                checkpoints++;
+                if (checkpoints == 5) Put("WDepth", 10);
+                if (checkpoints == 10)
+                {
+                    Put("WDepth", 1);
+                    Call("DepthDecrease");
+                    Check((bool)Read("IsResting"), "Surface transition.");
+                }
+                if (checkpoints == 15)
+                {
+                    timer.Stop();
+                    Application.ExitThread();
+                }
+            }
+            if (watch.Elapsed.TotalSeconds > 45) throw new TimeoutException("Water checkpoints exceeded test deadline.");
+        };
+        timer.Start();
+        Application.Run();
+        Check(checkpoints == 15, "All native water checkpoints.");
+        double sum = 0, min = double.MaxValue, max = 0;
+        foreach (double interval in intervals)
+        {
+            sum += interval;
+            min = Math.Min(min, interval);
+            max = Math.Max(max, interval);
+        }
+        Console.WriteLine("Native water mean {0:F3} ms, range {1:F3}-{2:F3} ms, {3} intervals after first checkpoint.", sum / intervals.Count, min, max, intervals.Count);
+    }
+
+    private long WaterInterval { get { return frequency * 1600 / 1000; } }
+    private long WaterProgress { get { return (long)Read("waterElapsedTicks"); } }
+    private void WaterTick(long timestamp) { Call("DoIfInWater", timestamp); }
+
+    private void WaterClockTests()
+    {
+        StartWaterFixture();
+        var globals = assembly.GetType("th.THConstVars", true);
+        var keyLock = globals.GetField("CannotDoKeydown", Members);
+        WaterTick(0);
+        for (long t = frequency / 8; t < WaterInterval - 1; t += frequency / 8) WaterTick(t);
+        WaterTick(WaterInterval - 1);
+        Check((int)Read("h") == 500 && (int)Read("DidNotSwim") == 0, "One tick before first checkpoint.");
+        WaterTick(WaterInterval);
+        Check((int)Read("h") == 490 && (int)Read("DidNotSwim") == 1 && WaterProgress == 0, "Exact first checkpoint.");
+        WaterTick(WaterInterval + frequency * 7 / 1000);
+        WaterTick(WaterInterval + frequency * 19 / 1000);
+        long jitter = WaterProgress;
+        Check(jitter == frequency * 19 / 1000, "Fractional jitter.");
+        WaterTick(WaterInterval + frequency * 269 / 1000);
+        long after250 = WaterProgress;
+        Check(after250 == jitter + frequency / 4, "250 ms accepted.");
+        WaterTick(WaterInterval + frequency * 520 / 1000);
+        WaterTick(100 * frequency);
+        Check(WaterProgress == after250 && (int)Read("h") == 490, "Stalls excluded with no catch-up.");
+        Call("disableGameLoop");
+        WaterTick(200 * frequency);
+        Check(WaterProgress == after250, "Menu and dialog suspension.");
+        // The old water counter retained its partial interval across dry land.
+        Put("IsInWater", false);
+        WaterTick(201 * frequency);
+        Put("IsInWater", true);
+        WaterTick(300 * frequency);
+        Check(WaterProgress == after250, "Land time excluded; partial checkpoint retained.");
+        Call("SuspendElapsedTiming");
+        Call("updateFrame");
+        Check(Read("waterLastTimestamp") != null, "Eligible outer frame samples clock.");
+        long anchor = (long)Read("waterLastTimestamp");
+        long prior = WaterProgress;
+        Put("gameplayFrameActive", true);
+        Call("updateFrame");
+        Check((long)Read("waterLastTimestamp") == anchor && WaterProgress == prior, "Nested frame excluded.");
+        var timer = (Timer)gameType.GetProperty("Timer1", Members).GetValue(game, null);
+        int nested = 0;
+        EventHandler observer = delegate
+        {
+            nested++;
+            Check(WaterProgress == prior && (long)Read("waterLastTimestamp") == anchor, "Audio-pumped nested frame excluded.");
+        };
+        timer.Tick += observer;
+        timer.Start();
+        try
+        {
+            assembly.GetType("th.DXSound", true).GetMethod("PlaySound", Members).Invoke(null,
+                new object[] { Read("RadioSound"), true, false, false, 0, 0, "", true });
+        }
+        finally { timer.Stop(); timer.Tick -= observer; Put("gameplayFrameActive", false); }
+        Check(nested > 0, "Native nested callback delivery.");
+        keyLock.SetValue(null, true);
+        Call("updateFrame");
+        Check(Read("waterLastTimestamp") == null && WaterProgress == prior, "Input lock suspends clock.");
+        Put("IsLaunchingNeedle", true);
+        Put("needleTracker", 0);
+        Call("updateFrame");
+        Check(Read("waterLastTimestamp") != null, "Needle exception.");
+        Put("IsLaunchingNeedle", false);
+        Put("IsLaunchingControl", true);
+        Put("controlLaunchTracker", 0);
+        Call("updateFrame");
+        Check(Read("waterLastTimestamp") != null, "MCB projectile exception.");
+        Put("IsLaunchingControl", false);
+        keyLock.SetValue(null, false);
+        Call("pauseOrUnpauseGame");
+        Call("updateFrame");
+        Check(Read("waterLastTimestamp") == null && (bool)Read("IsInPauseState"), "Explicit pause.");
+        Call("pauseOrUnpauseGame");
+        Check(Read("waterLastTimestamp") == null && !(bool)Read("IsInPauseState"), "Resume fresh anchor.");
+        Console.WriteLine("PASS exact water threshold, jitter, stalls, dry-land phase, pause, menu, projectile eligibility and {0} native nested callbacks.", nested);
+    }
+
+    private void WaterMechanics()
+    {
+        bool corrected = gameType.GetMethod("DoIfInWater", Members).GetParameters().Length == 1;
+        long stamp = 0;
+        Action checkpoint = delegate
+        {
+            if (corrected)
+            {
+                long end = stamp + WaterInterval;
+                while (stamp < end)
+                {
+                    stamp = Math.Min(end, stamp + frequency / 5);
+                    WaterTick(stamp);
+                }
+            }
+            else for (int i = 0; i < 101; i++) Call("DoIfInWater");
+        };
+        var globals = assembly.GetType("th.THConstVars", true);
+        var difficulty = globals.GetField("Difficulty", Members);
+        foreach (float level in new[] { 1f, 2f, 3f, 4f })
+        {
+            difficulty.SetValue(null, level);
+            StartWaterFixture();
+            Put("DidNotSwim", 0);
+            Put("UnlimitedHealth", false);
+            if (corrected) { Call("ResetWaterTiming"); WaterTick(stamp); }
+            else Put("waterTracker", 0);
+            checkpoint();
+            Check((int)Read("h") == 490 && (int)Read("WDepth") == 1, "Shallow health and first idle checkpoint.");
+            checkpoint();
+            Check((int)Read("h") == 480 && (int)Read("WDepth") == 2, "Second idle checkpoint sinks.");
+            Put("WDepth", 9);
+            checkpoint();
+            Check((int)Read("h") == 460 && (int)Read("WDepth") == 10, "Sinking before deep health calculation.");
+            Put("WDepth", 30);
+            checkpoint();
+            Check((int)Read("h") == 440 && (int)Read("WDepth") == 30, "Maximum depth.");
+            Put("UnlimitedHealth", true);
+            checkpoint();
+            Check((int)Read("h") == 440 && (int)Read("DidNotSwim") >= 2, "Unlimited health preserves sinking.");
+            Put("UnlimitedHealth", false);
+            // An already alerted adjacent guard uses the same attack path on land and in water.
+            var hostile = Guard((Array)Read("challs"), 2, 99, 150);
+            hostile.GetType().GetField("IsFighting", Members).SetValue(hostile, true);
+            hostile.GetType().GetField("IsDoingBomb", Members).SetValue(hostile, true);
+            var scan = hostile.GetType().GetMethod("ScanForChar", Members);
+            var attack = hostile.GetType().GetMethod("FinishAttack", Members);
+            Check(!(bool)scan.Invoke(hostile, new object[] { 1 }), "Deep water hides player.");
+            Put("WDepth", 1);
+            Check((bool)scan.Invoke(hostile, new object[] { 1 }), "Shallow player detected.");
+            attack.Invoke(hostile, null);
+            Check((int)Read("h") < 440, "Hostile attack damages shallow player.");
+            Put("h", 440);
+            Put("WDepth", 30);
+            var direction = gameType.GetNestedType("SwimDirection", Members);
+            grid[101, 150] = terrain[101, 150] = 12;
+            Put("movedInLastTick", false);
+            Call("swim", Enum.Parse(direction, "east"));
+            Check((int)Read("px") == 101 && (int)Read("DidNotSwim") == 0, "Horizontal movement resets idle counter.");
+            Put("movedInLastTick", true);
+            Call("swim", Enum.Parse(direction, "east"));
+            Check((int)Read("px") == 101, "Held swimming waits for recording.");
+            Put("movedInLastTick", false);
+            grid[102, 150] = terrain[102, 150] = 7;
+            Call("swim", Enum.Parse(direction, "east"));
+            Check((int)Read("px") == 101 && (int)Read("DidNotSwim") == 0, "Blocked movement resets idle counter.");
+            Put("WDepth", 1);
+            Call("swim", Enum.Parse(direction, "up"));
+            Check((bool)Read("IsResting") && (int)Read("WDepth") == 0, "Surface and breath cue.");
+            Put("px", 100);
+            Check((bool)scan.Invoke(hostile, new object[] { 1 }), "Resting player detected.");
+            attack.Invoke(hostile, null);
+            Check((int)Read("h") < 440, "Hostile attack damages resting player.");
+            Put("px", 101);
+            Put("h", 499);
+            checkpoint();
+            Check((int)Read("h") == 502, "Recovery overshoot retained.");
+            checkpoint();
+            Check((int)Read("h") == 502, "No recovery above entry health.");
+            Put("h", 30);
+            Put("WarnedOfHealth", false);
+            Call("CharDied", false);
+            Check((bool)Read("WarnedOfHealth") && Path.GetFileName((string)globals.GetField("string_0", Members).GetValue(null)) == "r16.wav", "Low-health TSS cue.");
+            Call("CharDied", false);
+            Put("h", 31);
+            Call("CharDied", false);
+            Check(!(bool)Read("WarnedOfHealth"), "Warning rearms.");
+            Call("swim", Enum.Parse(direction, "down"));
+            Check(!(bool)Read("IsResting") && (int)Read("WDepth") == 1, "Dive again.");
+            grid[102, 150] = terrain[102, 150] = 0;
+            Call("swim", Enum.Parse(direction, "east"));
+            Check(!(bool)Read("IsInWater") && (int)Read("h") == 500, "Water exit restores entry health.");
+            StartWaterFixture();
+            Put("DidNotSwim", 0);
+            if (corrected) { Call("ResetWaterTiming"); WaterTick(stamp); }
+            else Put("waterTracker", 0);
+            grid[101, 150] = terrain[101, 150] = 12;
+            foreach (int depth in new[] { 1, 10 })
+            {
+                Put("WDepth", depth);
+                int startHealth = (int)Read("h");
+                for (int step = 0; step < 4; step++)
+                {
+                    Put("movedInLastTick", false);
+                    Call("swim", Enum.Parse(direction, step % 2 == 0 ? "east" : "west"));
+                    checkpoint();
+                    Check((int)Read("WDepth") == depth && (int)Read("h") == startHealth - (step + 1) * (depth < 10 ? 10 : 20),
+                        "Continuous swimming preserves depth and depletion.");
+                }
+            }
+            Console.WriteLine("PASS water mechanics difficulty {0}: shallow/deep health, sinking, cap, cheat, swim pacing, movement, rest, overshoot, warning and exit.", level);
+        }
+    }
+
+    private void WaterSaveRoundTrip()
+    {
+        string input = Environment.GetEnvironmentVariable("TH_SUPPLY_LEGACY_FIXTURE");
+        if (string.IsNullOrEmpty(input)) throw new InvalidOperationException("Missing disposable save fixture.");
+        Put("stuff", "nnothing.wav|nsnake.wav|nsword.wav|ncartrige.wav|nhealth.wav|nportal.wav|nvault.wav|nwall.wav|nchest.wav|npanel1.wav|nguard.wav|nbomb.wav|nwater.wav|nlaser.wav|nmissile.wav|nrmissile.wav|nglmissile.wav|nmine.wav|ncmine.wav|ngmine.wav|nreflector.wav|nmachine.wav|nmouse.wav|nnothing.wav|ncdoor.wav|nodoor.wav|ncldoor.wav|ngkey.wav|nbrutus.wav|ncontrol.wav".Split('|'));
+        StartWaterFixture();
+        WaterTick(0);
+        WaterTick(frequency / 4);
+        long prior = WaterProgress;
+        Call("disableGameLoop");
+        try
+        {
+            Call("ReadSavedGame", input + ".missing");
+            throw new InvalidOperationException("Missing save unexpectedly loaded.");
+        }
+        catch (TargetInvocationException ex)
+        {
+            if (!(ex.InnerException is FileNotFoundException)) throw;
+        }
+        WaterTick(10 * frequency);
+        Check(WaterProgress == prior && (int)Read("h") == 500, "Failed staged load retains partial water checkpoint.");
+        foreach (int depth in new[] { 0, 1, 10, 30 })
+        {
+            var saved = Call("ReadSavedGame", input);
+            var type = saved.GetType();
+            Action<string, object> set = (name, value) => type.GetField(name, Members).SetValue(saved, value);
+            var underlying = (int[,])type.GetField("Terrain", Members).GetValue(saved);
+            var visible = (int[,])type.GetField("VisibleGrid", Members).GetValue(saved);
+            underlying[100, 150] = visible[100, 150] = 12;
+            set("px", 100); set("py", 150);
+            set("WH", 500); set("h", 400);
+            set("UnlimitedHealth", false);
+            set("IsInWater", true); set("WDepth", depth);
+            Put("IsResting", depth == 0);
+            Put("DidNotSwim", 1);
+            Call("ValidateSavedGame", saved);
+            Call("PrepareSavedGame", saved);
+            Call("InstallSavedGame", saved);
+            Check((bool)Read("IsInWater") && (int)Read("WDepth") == depth && (int)Read("WH") == 500 &&
+                WaterProgress == 0 && Read("waterLastTimestamp") == null, "Legacy water fields and fresh clock.");
+            Check((bool)Read("IsResting") == (depth == 0) && (int)Read("DidNotSwim") == 1, "Legacy transient water state deliberately retained.");
+            string output = input + ".water-roundtrip";
+            var serializer = (Action<int>)Delegate.CreateDelegate(typeof(Action<int>), game, gameType.GetMethod("SerializeSave", Members));
+            try
+            {
+                Call("WriteSaveTransaction", output, serializer);
+                var loaded = Call("ReadSavedGame", output);
+                Call("ValidateSavedGame", loaded);
+                Call("PrepareSavedGame", loaded);
+                Call("InstallSavedGame", loaded);
+                Check((bool)Read("IsInWater") && (int)Read("WDepth") == depth && (int)Read("h") == 400 &&
+                    WaterProgress == 0, "Actual save and reload.");
+            }
+            finally { if (File.Exists(output)) File.Delete(output); }
+            WaterTick(0);
+            for (long t = frequency / 5; t < WaterInterval; t += frequency / 5) WaterTick(t);
+            Check((int)Read("h") == 400, "No premature loaded checkpoint.");
+            WaterTick(WaterInterval);
+            Check((int)Read("h") == (depth == 0 ? 403 : depth < 10 ? 390 : 380), "Loaded checkpoint.");
+        }
+        Console.WriteLine("PASS actual parser, successful/failed staged loads, fresh clock and legacy/new round trips at depths 0, 1, 10 and 30.");
     }
 
     private object StartMindControl()
