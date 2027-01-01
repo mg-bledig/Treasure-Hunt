@@ -76,9 +76,21 @@ The original 101-callback checkpoint governs underwater damage, sinking and surf
 
 ## Water state initialization and saved-game compatibility (TH-04 Stage 4B)
 
-**Status: Confirmed persistence omissions; runtime consequences require separate investigation.**
+**Status: Corrected and tested (TH-04 Stage 4B).**
 
-Public 4.47 and the Windows development version save the player's water flag, depth, health and entry-health value (`WH`), but omit `IsResting` and `DidNotSwim`. They also omit the partial water checkpoint. Consequently a surface save can be interpreted according to the previous session's transient resting state, and sinking progress can differ after loading. New-game initialization does not explicitly reset all of the old transient water variables. Stage 4A initializes only its new clock on successful loading and new-game initialization, preserves the existing flag and idle-counter behaviour, and retains the partial checkpoint phase across land and water transitions. Investigate legitimate saved states and initialization separately without changing the legacy format.
+Public 4.47 and the Windows development version save the player's water flag, depth, health and entry-health value (`WH`), but omit `IsResting` and `DidNotSwim`. They also omit the partial water checkpoint. Previously, identical surface and submerged saves could recover or lose health according to the preceding session's resting flag. Stage 4B resets both transient fields on new-game initialization and reconstructs resting from the saved water flag and zero depth on successful loading, with inactivity initialized to zero. Stage 4A's 1,600 ms clock and fresh partial interval are retained. The original save format is unchanged. Sixty land/surface/submerged save round trips across all four difficulties and three preceding states passed, as did actual new-game initialization after drowning and cancelled/invalid-slot modal load tests. All five interactive scenarios passed: loading surface and submerged states from opposite preceding states, cancellation while swimming, breathing after resurfacing from a loaded underwater save, and starting a new game after drowning.
+
+## Occupied water squares can incorrectly end swimming
+
+**Status: Confirmed through compiled gameplay routines; deferred.**
+
+The original and current `Determine` water-exit test uses the visible grid rather than the underlying terrain. Reinforcement placement can legitimately fall back to the player's square when neighbouring squares are blocked for guards (including water). The guard's marker then overlays the water. A blocked swimming attempt still calls `Determine`, which interprets the marker as dry ground, stops swimming and restores `WH` without the player leaving the square. Reproduced against both pre-Stage 4B and corrected builds at (100,150), with visible tile 10, underlying tile 12 and entry health restored to 678. The map, guard placement and health-restoration rules remain unchanged pending a separate approved terrain correction.
+
+## Water records can disagree with terrain or depth
+
+**Status: Confirmed legacy compatibility concern; deferred.**
+
+The R return-to-start command relocates a swimming player to (2,103) without reconciling the water state. A subsequent save can legitimately record land coordinates with an active water flag and positive depth. A disposable round trip through the actual serializer and loader preserved depth 15 and 468 HP until existing arrival handling ended swimming and restored 678 entry HP. This is why strict water-flag/terrain validation would risk rejecting legitimate saves. Separately, staged inconsistent records with a dry flag and positive depth are accepted and retain that depth on land; whether legitimate play can create that combination remains unconfirmed. A dry flag on a water square triggers the normal entry sequence and records current health as `WH`. These behaviours were reproduced before and after Stage 4B. Review normalization, terrain transitions and guard detection together before changing validation or gameplay.
 
 ## Water exit health restoration and surface recovery overshoot
 

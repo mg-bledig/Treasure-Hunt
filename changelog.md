@@ -76,6 +76,13 @@ During acceptance testing the maintainer also reported increased guard activity 
 - Native Windows testing measured a previous mean of 1,603.367 ms and a corrected mean of 1,599.923 ms. Automated water mechanics checks passed on all four difficulty settings, along with earlier gameplay regressions.
 - Interactive acceptance confirmed shallow and deep damage, sinking to 30 feet, drowning, surface recovery, underwater pause/resume, entry-health restoration, the original low-health radio warning and successful underwater save/load.
 
+**TH-04 — Water-state initialization and saved-game compatibility (Stage 4B)**
+
+- New games and successful loads now initialize swimming inactivity consistently. Loading reconstructs surface resting or submerged status from the existing water flag and saved depth, preserving recovery and underwater damage behaviour.
+- Cancelled and failed loads preserve the active water state. The 1,600 ms checkpoint, original save format, swimming mechanics and audio cues are preserved.
+- Sixty save/load combinations across all four difficulties passed, along with native load-dialog, new-game and water-audio checks. Three older temporary regression harnesses were unavailable; focused native replacements passed for passage scanning, teleportation and guided-missile detonation.
+- Interactive acceptance passed all five scenarios, including surface and submerged saves loaded from opposite states, cancellation while swimming, the breathing cue after resurfacing, and starting a new game after drowning.
+
 **TH05-A — Gameplay frame stability**
 
 - Prevented nested timer callbacks from running gameplay while an update is already in progress. The game still processes Windows messages for audio, speech, menus, and dialogs.

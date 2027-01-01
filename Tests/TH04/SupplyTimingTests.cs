@@ -2,6 +2,8 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows.Forms;
 using DxVBLibA;
 
@@ -56,7 +58,7 @@ internal sealed class SupplyTimingTests
     private static void Main(string[] args)
     {
         if (args.Length < 2 || args.Length > 3)
-            throw new ArgumentException("Usage: SupplyTimingTests.exe <game exe> <sounds directory> [--live|--collection|--occupancy|--defects|--save|--mind|--mind-live|--mind-save|--water-live|--water|--water-mechanics|--water-save]");
+            throw new ArgumentException("Usage: SupplyTimingTests.exe <game exe> <sounds directory> [--live|--collection|--occupancy|--defects|--save|--mind|--mind-live|--mind-save|--water-live|--water|--water-mechanics|--water-save|--water-new|--water-dialog]");
 
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         using (var window = new Form())
@@ -76,6 +78,8 @@ internal sealed class SupplyTimingTests
                 case "--water": test.WaterClockTests(); break;
                 case "--water-mechanics": test.WaterMechanics(); break;
                 case "--water-save": test.WaterSaveRoundTrip(); break;
+                case "--water-new": test.WaterNewGame(); break;
+                case "--water-dialog": test.WaterLoadDialogs(); break;
                 case "": test.Accelerated(); break;
                 default: throw new ArgumentException("Unknown test mode.");
             }
@@ -349,9 +353,13 @@ internal sealed class SupplyTimingTests
         if (string.IsNullOrEmpty(input)) throw new InvalidOperationException("Missing disposable save fixture.");
         Put("stuff", "nnothing.wav|nsnake.wav|nsword.wav|ncartrige.wav|nhealth.wav|nportal.wav|nvault.wav|nwall.wav|nchest.wav|npanel1.wav|nguard.wav|nbomb.wav|nwater.wav|nlaser.wav|nmissile.wav|nrmissile.wav|nglmissile.wav|nmine.wav|ncmine.wav|ngmine.wav|nreflector.wav|nmachine.wav|nmouse.wav|nnothing.wav|ncdoor.wav|nodoor.wav|ncldoor.wav|ngkey.wav|nbrutus.wav|ncontrol.wav".Split('|'));
         StartWaterFixture();
+        Put("DidNotSwim", 1);
         WaterTick(0);
         WaterTick(frequency / 4);
         long prior = WaterProgress;
+        int priorDepth = (int)Read("WDepth");
+        int priorHealth = (int)Read("h");
+        int priorIdle = (int)Read("DidNotSwim");
         Call("disableGameLoop");
         try
         {
@@ -363,27 +371,45 @@ internal sealed class SupplyTimingTests
             if (!(ex.InnerException is FileNotFoundException)) throw;
         }
         WaterTick(10 * frequency);
-        Check(WaterProgress == prior && (int)Read("h") == 500, "Failed staged load retains partial water checkpoint.");
-        foreach (int depth in new[] { 0, 1, 10, 30 })
+        Check(WaterProgress == prior && (int)Read("h") == priorHealth &&
+            (int)Read("WDepth") == priorDepth && (int)Read("DidNotSwim") == priorIdle &&
+            (bool)Read("IsInWater") && !(bool)Read("IsResting"), "Failed staged load retains water state.");
+        foreach (float difficulty in new[] { 1f, 2f, 3f, 4f })
+        foreach (int depth in new[] { -1, 0, 1, 10, 30 })
+        foreach (int precedingDepth in new[] { -1, 0, 15 })
         {
             var saved = Call("ReadSavedGame", input);
             var type = saved.GetType();
             Action<string, object> set = (name, value) => type.GetField(name, Members).SetValue(saved, value);
             var underlying = (int[,])type.GetField("Terrain", Members).GetValue(saved);
             var visible = (int[,])type.GetField("VisibleGrid", Members).GetValue(saved);
-            underlying[100, 150] = visible[100, 150] = 12;
+            bool inWater = depth >= 0;
+            int savedDepth = Math.Max(0, depth);
+            underlying[100, 150] = visible[100, 150] = inWater ? 12 : 0;
             set("px", 100); set("py", 150);
             set("WH", 500); set("h", 400);
             set("UnlimitedHealth", false);
-            set("IsInWater", true); set("WDepth", depth);
-            Put("IsResting", depth == 0);
-            Put("DidNotSwim", 1);
+            set("IsFightingLast", false);
+            set("Difficulty", difficulty);
+            set("IsInWater", inWater); set("WDepth", savedDepth);
+            Put("IsInWater", precedingDepth >= 0);
+            Put("WDepth", Math.Max(0, precedingDepth));
+            Put("IsResting", precedingDepth == 0);
+            Put("DidNotSwim", 7);
+            Put("h", 123);
+            Put("WH", 321);
             Call("ValidateSavedGame", saved);
             Call("PrepareSavedGame", saved);
             Call("InstallSavedGame", saved);
-            Check((bool)Read("IsInWater") && (int)Read("WDepth") == depth && (int)Read("WH") == 500 &&
+            Check((bool)Read("IsInWater") == inWater && (int)Read("WDepth") == savedDepth && (int)Read("WH") == 500 &&
                 WaterProgress == 0 && Read("waterLastTimestamp") == null, "Legacy water fields and fresh clock.");
-            Check((bool)Read("IsResting") == (depth == 0) && (int)Read("DidNotSwim") == 1, "Legacy transient water state deliberately retained.");
+            Check((bool)Read("IsResting") == (depth == 0) && (int)Read("DidNotSwim") == 0,
+                "Reconstructed resting and idle state regardless of prior session.");
+            Call("UnmuteSounds");
+            Call("Determine");
+            var water = (DirectSoundSecondaryBuffer8)Read("WaterSound");
+            bool waterPlaying = (water.GetStatus() & CONST_DSBSTATUSFLAGS.DSBSTATUS_PLAYING) != 0;
+            Check(waterPlaying == (depth > 0), "Restored water loop follows saved depth.");
             string output = input + ".water-roundtrip";
             var serializer = (Action<int>)Delegate.CreateDelegate(typeof(Action<int>), game, gameType.GetMethod("SerializeSave", Members));
             try
@@ -393,17 +419,132 @@ internal sealed class SupplyTimingTests
                 Call("ValidateSavedGame", loaded);
                 Call("PrepareSavedGame", loaded);
                 Call("InstallSavedGame", loaded);
-                Check((bool)Read("IsInWater") && (int)Read("WDepth") == depth && (int)Read("h") == 400 &&
-                    WaterProgress == 0, "Actual save and reload.");
+                Check((bool)Read("IsInWater") == inWater && (int)Read("WDepth") == savedDepth && (int)Read("h") == 400 &&
+                    WaterProgress == 0 && (bool)Read("IsResting") == (depth == 0) && (int)Read("DidNotSwim") == 0,
+                    "Actual save and reload.");
             }
             finally { if (File.Exists(output)) File.Delete(output); }
             WaterTick(0);
             for (long t = frequency / 5; t < WaterInterval; t += frequency / 5) WaterTick(t);
             Check((int)Read("h") == 400, "No premature loaded checkpoint.");
             WaterTick(WaterInterval);
-            Check((int)Read("h") == (depth == 0 ? 403 : depth < 10 ? 390 : 380), "Loaded checkpoint.");
+            Check((int)Read("h") == (depth < 0 ? 400 : depth == 0 ? 403 : depth < 10 ? 390 : 380) &&
+                (int)Read("WDepth") == savedDepth, "Loaded checkpoint preserves depth until the second idle checkpoint.");
+            if (depth == 1)
+            {
+                Call("DepthDecrease");
+                var breath = (DirectSoundSecondaryBuffer8)Read("BreathSound");
+                Check((bool)Read("IsResting") && (int)Read("WDepth") == 0 &&
+                    (breath.GetStatus() & CONST_DSBSTATUSFLAGS.DSBSTATUS_PLAYING) != 0 &&
+                    (water.GetStatus() & CONST_DSBSTATUSFLAGS.DSBSTATUS_PLAYING) == 0, "Surface after loaded dive plays breath and stops water.");
+            }
         }
-        Console.WriteLine("PASS actual parser, successful/failed staged loads, fresh clock and legacy/new round trips at depths 0, 1, 10 and 30.");
+        Console.WriteLine("PASS 60 legacy/new round trips (land and four depths, three preceding states, four difficulties), native water audio and failed staged load.");
+    }
+
+    private void WaterNewGame()
+    {
+        StartWaterFixture();
+        Put("h", 10);
+        WaterTick(0);
+        for (long t = frequency / 5; t < WaterInterval; t += frequency / 5) WaterTick(t);
+        WaterTick(WaterInterval);
+        Check((int)Read("h") == 0 && (int)Read("DidNotSwim") == 1, "Drowning leaves transient idle count.");
+        // The menu is deliberately excluded; call the actual new-game construction routine.
+        var audio = assembly.GetType("th.DXSound", true);
+        string narratives = (string)audio.GetField("string_0", Members).GetValue(null);
+        Put("directSoundSecondaryBuffer8_0", audio.GetMethod("LoadSound", Members).Invoke(null, new object[] { Path.Combine(narratives, "nloading.wav") }));
+        Call("InitGame");
+        Check((int)Read("h") == 500 && !(bool)Read("IsInWater") && !(bool)Read("IsResting") &&
+            (int)Read("WDepth") == 0 && (int)Read("DidNotSwim") == 0 && WaterProgress == 0, "New game after drowning starts dry.");
+        Put("IsResting", true);
+        Put("DidNotSwim", 7);
+        Call("InitVars");
+        Check(!(bool)Read("IsResting") && (int)Read("DidNotSwim") == 0, "New-game initialization clears previous surface state.");
+        Console.WriteLine("PASS actual new-game construction after drowning and explicit stale surface state reset.");
+    }
+
+    private delegate bool WindowVisitor(IntPtr window, IntPtr data);
+    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] private static extern bool EnumThreadWindows(uint threadId, WindowVisitor visitor, IntPtr data);
+    [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr window, WindowVisitor visitor, IntPtr data);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr window, StringBuilder text, int length);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr window, StringBuilder name, int length);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr wParam, string lParam);
+    [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+
+    private void WaterLoadDialogs()
+    {
+        StartWaterFixture();
+        Put("IsFull", true);
+        Put("WDepth", 15);
+        Put("h", 468);
+        Put("DidNotSwim", 4);
+        WaterTick(0);
+        WaterTick(frequency / 4);
+        long progress = WaterProgress;
+        var gameTimer = (Timer)gameType.GetProperty("Timer1", Members).GetValue(game, null);
+        uint thread = GetCurrentThreadId();
+        foreach (bool invalidSlot in new[] { false, true })
+        {
+            bool promptHandled = false, errorHandled = false;
+            var elapsed = Stopwatch.StartNew();
+            using (var dialogPoll = new Timer { Interval = 50 })
+            {
+                dialogPoll.Tick += delegate
+                {
+                    if (elapsed.Elapsed.TotalSeconds > 10) throw new TimeoutException("Load dialog was not handled.");
+                    EnumThreadWindows(thread, delegate(IntPtr window, IntPtr unused)
+                    {
+                        var title = new StringBuilder(128);
+                        GetWindowText(window, title, title.Capacity);
+                        if (title.ToString() != "Load Game") return true;
+                        var name = new StringBuilder(128);
+                        GetClassName(window, name, name.Capacity);
+                        if (name.ToString() == "#32770" && promptHandled)
+                        {
+                            errorHandled = true;
+                            PostMessage(window, 0x10, IntPtr.Zero, IntPtr.Zero); // WM_CLOSE
+                            return false;
+                        }
+                        if (promptHandled) return true;
+                        if (!invalidSlot)
+                        {
+                            promptHandled = true;
+                            PostMessage(window, 0x10, IntPtr.Zero, IntPtr.Zero); // WM_CLOSE
+                            return false;
+                        }
+                        IntPtr edit = IntPtr.Zero, ok = IntPtr.Zero;
+                        EnumChildWindows(window, delegate(IntPtr child, IntPtr ignored)
+                        {
+                            name.Clear(); title.Clear();
+                            GetClassName(child, name, name.Capacity);
+                            GetWindowText(child, title, title.Capacity);
+                            if (name.ToString().IndexOf("EDIT", StringComparison.OrdinalIgnoreCase) >= 0) edit = child;
+                            if (title.ToString().Replace("&", "") == "OK") ok = child;
+                            return true;
+                        }, IntPtr.Zero);
+                        if (edit == IntPtr.Zero || ok == IntPtr.Zero) return true;
+                        SendMessage(edit, 0xC, IntPtr.Zero, "0"); // WM_SETTEXT
+                        promptHandled = true;
+                        PostMessage(ok, 0xF5, IntPtr.Zero, IntPtr.Zero); // BM_CLICK
+                        return false;
+                    }, IntPtr.Zero);
+                };
+                gameTimer.Start();
+                dialogPoll.Start();
+                try { Check(!(bool)Call("file_load_click"), "Cancelled or invalid slot must return false."); }
+                finally { dialogPoll.Stop(); }
+            }
+            Check(promptHandled && (!invalidSlot || errorHandled) && gameTimer.Enabled, "Native prompt completed and timer restored.");
+            gameTimer.Stop();
+            Check((bool)Read("IsInWater") && !(bool)Read("IsResting") && (int)Read("WDepth") == 15 &&
+                (int)Read("h") == 468 && (int)Read("WH") == 500 && (int)Read("DidNotSwim") == 4 &&
+                WaterProgress == progress && Read("waterLastTimestamp") == null, "Complete active water state retained.");
+            WaterTick(100 * frequency);
+            Check(WaterProgress == progress, "Fresh anchor after modal load.");
+        }
+        Console.WriteLine("PASS actual native cancelled and invalid-slot load dialogs preserve water and timer state.");
     }
 
     private object StartMindControl()

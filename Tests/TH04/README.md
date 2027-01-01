@@ -67,4 +67,13 @@ $env:TH_SUPPLY_LEGACY_FIXTURE = (Resolve-Path 'path-to-disposable-copy.ths').Pat
 & "$work\SupplyTimingTests.exe" $game $sounds --water-save
 ```
 
-These modes check the exact 1,600 ms threshold, the 250 ms safeguard, fractional progress, suspension, projectile eligibility, native nested callbacks and save round trips at depths 0, 1, 10 and 30. They deliberately retain the existing resting and idle-counter persistence behaviour pending Stage 4B.
+These modes check the exact 1,600 ms threshold, the 250 ms safeguard, fractional progress, suspension, projectile eligibility and native nested callbacks. The Stage 4B save mode checks land and depths 0, 1, 10 and 30 against preceding land, surface and submerged states on all four difficulties, including native water and breath buffer playback.
+
+For Stage 4B, also run:
+
+```powershell
+& "$work\SupplyTimingTests.exe" $game $sounds --water-new
+& "$work\SupplyTimingTests.exe" $game $sounds --water-dialog
+```
+
+The new-game mode exercises actual game initialization after drowning. The dialog mode opens the actual Load Game prompt, automatically cancels it and then submits an invalid slot. It dismisses the resulting warning and verifies the complete in-memory water state, fractional checkpoint progress and timer state. Expect the original prompt sounds and temporary dialogs. Use an isolated candidate executable when testing dialogues.

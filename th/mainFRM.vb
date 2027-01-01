@@ -1997,6 +1997,9 @@ Label_02E2:
             Me.GFront = saved.GFront
             Me.IsInWater = saved.IsInWater
             Me.WDepth = saved.WDepth
+            ' The legacy format records depth and water presence, but not resting or inactivity.
+            Me.IsResting = Me.IsInWater AndAlso Me.WDepth = 0
+            Me.DidNotSwim = 0
             ResetWaterTiming()
             Me.SubPX = saved.SubPX
             Me.SubPY = saved.SubPY
@@ -3329,6 +3332,8 @@ Label_02E2:
             Me.short_3 = 0
             Me.IsDoingGMissile = False
             Me.IsInWater = False
+            Me.IsResting = False
+            Me.DidNotSwim = 0
             ResetWaterTiming()
             Me.WDepth = 0
             Me.SubPX = 0
