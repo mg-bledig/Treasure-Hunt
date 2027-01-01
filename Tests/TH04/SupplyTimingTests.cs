@@ -58,7 +58,7 @@ internal sealed class SupplyTimingTests
     private static void Main(string[] args)
     {
         if (args.Length < 2 || args.Length > 3)
-            throw new ArgumentException("Usage: SupplyTimingTests.exe <game exe> <sounds directory> [--live|--collection|--occupancy|--defects|--save|--mind|--mind-live|--mind-save|--water-live|--water|--water-mechanics|--water-save|--water-new|--water-dialog]");
+            throw new ArgumentException("Usage: SupplyTimingTests.exe <game exe> <sounds directory> [--live|--collection|--occupancy|--defects|--save|--mind|--mind-live|--mind-save|--water-live|--water|--water-mechanics|--water-save|--water-new|--water-dialog|--water-overlay|--water-overlay-save]");
 
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         using (var window = new Form())
@@ -80,9 +80,110 @@ internal sealed class SupplyTimingTests
                 case "--water-save": test.WaterSaveRoundTrip(); break;
                 case "--water-new": test.WaterNewGame(); break;
                 case "--water-dialog": test.WaterLoadDialogs(); break;
+                case "--water-overlay": test.WaterOverlayTests(); break;
+                case "--water-overlay-save": test.WaterOverlayRoundTrip(); break;
                 case "": test.Accelerated(); break;
                 default: throw new ArgumentException("Unknown test mode.");
             }
+        }
+    }
+
+    private bool BufferPlaying(string name)
+    {
+        return (((DirectSoundSecondaryBuffer8)Read(name)).GetStatus() & CONST_DSBSTATUSFLAGS.DSBSTATUS_PLAYING) != 0;
+    }
+
+    private void WaterOverlayTests()
+    {
+        var difficulty = assembly.GetType("th.THConstVars", true).GetField("Difficulty", Members);
+        var swimDirection = gameType.GetNestedType("SwimDirection", Members);
+        var walkDirection = gameType.GetMethod("MovePlayer", Members).GetParameters()[0].ParameterType;
+        foreach (float level in new[] { 1f, 2f, 3f, 4f })
+        {
+            difficulty.SetValue(null, level);
+            StartWaterFixture();
+            Call("ResetWaterTiming");
+            Put("WDepth", 15); Put("WH", 678); Put("h", 468); Put("DidNotSwim", 3);
+            grid[99,150] = terrain[99,150] = 12;
+            grid[100,149] = terrain[100,149] = 12;
+            grid[100,151] = terrain[100,151] = 12;
+            grid[101,150] = terrain[101,150] = 7;
+            WaterTick(0);
+            WaterTick(frequency / 4);
+            long progress = WaterProgress;
+            var guard = Guard((Array)Read("challs"), 2, 90, 150);
+            Call("MoveReinforcement", guard);
+            guard.GetType().GetMethod("AdvanceActivation", Members).Invoke(guard, null);
+            Check(grid[100,150] == 10 && terrain[100,150] == 12, "Actual reinforcement fallback on water.");
+            Call("Determine");
+            Check((bool)Read("IsInWater") && (int)Read("h") == 468 && (int)Read("WDepth") == 15 &&
+                !(bool)Read("IsResting") && (int)Read("DidNotSwim") == 3 && WaterProgress == progress &&
+                Read("waterLastTimestamp") != null && BufferPlaying("WaterSound"), "Occupied water remains submerged.");
+            var audient = new object[] { 100, 150, 0 };
+            Check((int)Call("AudientTile", audient) == 10 && (int)audient[2] == 12, "Opponent and water terrain remain available to Audient.");
+            Check(ReferenceEquals(guard, Call("FindNeedleTarget", 100, 150)), "Opponent remains a valid target.");
+            Call("TargetBeep");
+            Check(BufferPlaying("TargetSound"), "Target cue remains audible.");
+            Put("movedInLastTick", false);
+            Call("swim", Enum.Parse(swimDirection, "east"));
+            Check((int)Read("px") == 100 && (bool)Read("IsInWater") && (int)Read("h") == 468 &&
+                (int)Read("WDepth") == 15 && (int)Read("DidNotSwim") == 0 && WaterProgress == progress,
+                "Blocked swimming preserves water state and existing movement idle reset.");
+            Call("swim", Enum.Parse(swimDirection, "west"));
+            Check((int)Read("px") == 99 && (bool)Read("IsInWater") && (int)Read("h") == 468 &&
+                (int)Read("WDepth") == 15 && WaterProgress == progress, "Swimming off occupied square stays submerged.");
+            Call("RestoreOpponentTile", guard);
+            guard.GetType().GetField("x", Members).SetValue(guard, 90);
+            Call("RefreshOpponent", guard, true);
+            Check(grid[100,150] == 12 && terrain[100,150] == 12, "Moving opponent reveals water.");
+
+            StartWaterFixture();
+            Call("ResetWaterTiming");
+            Put("DidNotSwim", 0);
+            Put("short_1", 16); Put("short_2", 2); Put("UnlimitedBullets", false);
+            grid[100,151] = terrain[100,151] = 12;
+            grid[100,152] = terrain[100,152] = 12;
+            grid[101,151] = terrain[101,151] = 0;
+            Call("DepthDecrease");
+            Call("FireRemoteControlMissile");
+            Put("GSpeed", 0);
+            Call("RemoteControlMissile");
+            Check((bool)Read("IsDoingGMissile") && (int)Read("short_2") == 1 &&
+                grid[100,151] == 16 && terrain[100,151] == 12, "Active missile overlays water.");
+            Put("movedInLastTick", false);
+            Call("swim", Enum.Parse(swimDirection, "down"));
+            Put("h", 468); Put("WH", 678);
+            WaterTick(0); WaterTick(frequency / 4);
+            progress = WaterProgress;
+            Call("swim", Enum.Parse(swimDirection, "north"));
+            Check((int)Read("py") == 151 && (bool)Read("IsInWater") && (int)Read("WDepth") == 1 &&
+                (int)Read("h") == 468 && grid[100,151] == 16 && terrain[100,151] == 12 &&
+                WaterProgress == progress && BufferPlaying("WaterSound"), "Swimming onto active missile overlay preserves water.");
+            Put("DidNotSwim", 2);
+            Call("Determine");
+            Check((int)Read("DidNotSwim") == 2 && (int)Read("h") == 468 &&
+                terrain[100,151] == 12 && WaterProgress == progress, "Repeated arrival preserves underlying water and progress.");
+            Call("RemoteControlMissile");
+            Check(grid[100,151] == 12 && terrain[100,151] == 12 && grid[100,152] == 16,
+                "Moving missile restores water.");
+            Call("GExplodeMissile", false);
+            Check(!(bool)Read("IsDoingGMissile") && grid[100,152] == 12 && terrain[100,152] == 12,
+                "Detonation restores water.");
+            Call("swim", Enum.Parse(swimDirection, "east"));
+            Check((int)Read("px") == 101 && !(bool)Read("IsInWater") && (int)Read("h") == 678 &&
+                (int)Read("WDepth") == 0 && BufferPlaying("BreathSound") && !BufferPlaying("WaterSound"),
+                "Genuine dry-land exit retains health restoration and audio.");
+
+            // Walking from dry land into water covered by a living opponent is a real entry.
+            var entryGuard = Guard((Array)Read("challs"), 3, 100, 151);
+            Put("h", 470);
+            Put("movedInLastTick", false);
+            Call("MovePlayer", Enum.Parse(walkDirection, "west", true));
+            Check((int)Read("px") == 100 && (bool)Read("IsInWater") && (int)Read("WDepth") == 1 &&
+                (int)Read("WH") == 470 && (int)Read("h") == 470 && grid[100,151] == 10 &&
+                terrain[100,151] == 12 && BufferPlaying("WaterSound") &&
+                ReferenceEquals(entryGuard, Call("FindNeedleTarget", 100,151)), "Genuine entry through living guard overlay.");
+            Console.WriteLine("PASS water overlays difficulty {0}: guard fallback, blocked/valid movement, targeting, missile movement/detonation, genuine exit and entry.", level);
         }
     }
 
@@ -345,6 +446,42 @@ internal sealed class SupplyTimingTests
             }
             Console.WriteLine("PASS water mechanics difficulty {0}: shallow/deep health, sinking, cap, cheat, swim pacing, movement, rest, overshoot, warning and exit.", level);
         }
+    }
+
+    private void WaterOverlayRoundTrip()
+    {
+        string input = Environment.GetEnvironmentVariable("TH_SUPPLY_LEGACY_FIXTURE");
+        if (string.IsNullOrEmpty(input)) throw new InvalidOperationException("Missing disposable save fixture.");
+        Put("stuff", "nnothing.wav|nsnake.wav|nsword.wav|ncartrige.wav|nhealth.wav|nportal.wav|nvault.wav|nwall.wav|nchest.wav|npanel1.wav|nguard.wav|nbomb.wav|nwater.wav|nlaser.wav|nmissile.wav|nrmissile.wav|nglmissile.wav|nmine.wav|ncmine.wav|ngmine.wav|nreflector.wav|nmachine.wav|nmouse.wav|nnothing.wav|ncdoor.wav|nodoor.wav|ncldoor.wav|ngkey.wav|nbrutus.wav|ncontrol.wav".Split('|'));
+        var saved = Call("ReadSavedGame", input);
+        var type = saved.GetType();
+        Action<string, object> set = (name, value) => type.GetField(name, Members).SetValue(saved, value);
+        var underlying = (int[,])type.GetField("Terrain", Members).GetValue(saved);
+        var visible = (int[,])type.GetField("VisibleGrid", Members).GetValue(saved);
+        underlying[100,150] = 12; visible[100,150] = 16;
+        set("px", 100); set("py", 150); set("WH", 678); set("h", 468);
+        set("UnlimitedHealth", false); set("IsFightingLast", false);
+        set("IsInWater", true); set("WDepth", 15);
+        set("IsDoingGMissile", true); set("GX", 100); set("GY", 150); set("GSpeed", 0); set("GFront", 0);
+        Put("short_1", 16);
+        Call("ValidateSavedGame", saved); Call("PrepareSavedGame", saved); Call("InstallSavedGame", saved);
+        Call("UnmuteSounds"); Call("Determine");
+        Check((bool)Read("IsInWater") && (int)Read("WDepth") == 15 && (int)Read("h") == 468 &&
+            ((int[,])Read("BGrid"))[100,150] == 12, "Loaded water with missile overlay.");
+        string output = input + ".overlay-roundtrip";
+        try
+        {
+            var serializer = (Action<int>)Delegate.CreateDelegate(typeof(Action<int>), game, gameType.GetMethod("SerializeSave", Members));
+            Call("WriteSaveTransaction", output, serializer);
+            var loaded = Call("ReadSavedGame", output);
+            Call("ValidateSavedGame", loaded); Call("PrepareSavedGame", loaded); Call("InstallSavedGame", loaded);
+            Call("Determine");
+            Check((bool)Read("IsDoingGMissile") && (bool)Read("IsInWater") && (int)Read("h") == 468 &&
+                (int)Read("WDepth") == 15 && ((int[,])Read("BGrid"))[100,150] == 12 && WaterProgress == 0,
+                "Actual overlay save/reload preserves underlying water, health and fresh clock.");
+        }
+        finally { if (File.Exists(output)) File.Delete(output); }
+        Console.WriteLine("PASS legacy-format active missile water overlay save and reload.");
     }
 
     private void WaterSaveRoundTrip()

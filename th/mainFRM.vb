@@ -1065,7 +1065,8 @@ Label_02E2:
             Dim num2 As Integer
             Dim str As String
             Dim flag4 As Boolean
-            If ((Me.Grid(Me.px, Me.py) <> Me.Water) AndAlso Me.IsInWater) Then
+            Dim waterTerrain As Boolean = Me.BGrid(Me.px, Me.py) = Me.Water
+            If Not waterTerrain AndAlso Me.IsInWater Then
                 Me.IsInWater = False
                 waterLastTimestamp = Nothing
                 Me.SubPX = 0
@@ -1285,7 +1286,8 @@ Label_02E2:
                     num = 0
                     Me.ReflectHit(num2, num)
                     Me.Grid(Me.px, Me.py) = Me.BGrid(Me.px, Me.py)
-                ElseIf (num4 = Me.Water) Then
+                ElseIf num4 = Me.Water OrElse (Not Me.IsFightingLast AndAlso waterTerrain AndAlso
+                        (IsOpponentMarker(num4) OrElse IsMissileOverlayOnWater(Me.px, Me.py))) Then
                     If Not Me.IsFightingLast Then
                         If Not Me.IsInWater Then
                             Me.IsInWater = True
@@ -1388,10 +1390,15 @@ Label_02E2:
                     DXSound.smethod_1(Me.GExplodeSound, True, False, Me.px, Me.py, num2)
                 End If
             End If
-            If Not Me.IsChall(Me.px, Me.py) Then
+            If Not Me.IsChall(Me.px, Me.py) AndAlso Not IsMissileOverlayOnWater(Me.px, Me.py) Then
                 Me.BGrid(Me.px, Me.py) = Me.Grid(Me.px, Me.py)
             End If
             Return False
+        End Function
+
+        Private Function IsMissileOverlayOnWater(column As Integer, row As Integer) As Boolean
+            Return Me.HasActiveGuidedMissile AndAlso Me.GX = column AndAlso Me.GY = row AndAlso
+                Me.Grid(column, row) = Me.short_1 AndAlso Me.BGrid(column, row) = Me.Water
         End Function
 
         Private Function CanTeleportTo(column As Integer, row As Integer) As Boolean

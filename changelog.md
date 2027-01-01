@@ -83,6 +83,13 @@ During acceptance testing the maintainer also reported increased guard activity 
 - Sixty save/load combinations across all four difficulties passed, along with native load-dialog, new-game and water-audio checks. Three older temporary regression harnesses were unavailable; focused native replacements passed for passage scanning, teleportation and guided-missile detonation.
 - Interactive acceptance passed all five scenarios, including surface and submerged saves loaded from opposite states, cancellation while swimming, the breathing cue after resurfacing, and starting a new game after drowning.
 
+**TH-04 — Water terrain and temporary overlay consistency (Stage 4B.1A)**
+
+- Swimming now uses underlying terrain when opponents or active guided missiles temporarily occupy water. Blocked movement no longer incorrectly ends swimming or restores entry health, and missile overlays preserve known water terrain.
+- Preserved existing water checkpoints, health and depth behaviour, sound cues and legacy save compatibility.
+- Controlled native regressions passed on all four difficulties, including opponent and missile overlays, targeting, detonation and water restoration. The extended 60-case save/load suite and earlier timing and stability checks passed.
+- Interactive acceptance confirmed ordinary swimming, diving, resurfacing, leaving water and combat near water.
+
 **TH05-A — Gameplay frame stability**
 
 - Prevented nested timer callbacks from running gameplay while an update is already in progress. The game still processes Windows messages for audio, speech, menus, and dialogs.
