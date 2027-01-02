@@ -139,3 +139,23 @@ The original and current `chall.ScanForChar` implement a square coordinate-range
 The original readme (sections 2.2, 2.3, 2.5 and 2.6) describes spotting, same-sector player combat, underwater concealment and door movement/locking. The historical addendum describes guard search and elevated vision during an alarm, reinforcement placement and Audient occlusion. Neither explicitly states that guards can attack through solid walls or that walls provide combat cover. Overlapping guards share the same native sound source coordinates; direction and distance cues therefore cannot distinguish individual guards at that location. The original guard gun and bomb buffers use minimum distance 2, maximum distance 30, without a terrain-occlusion check. `SetC` normally places the listener at the player when mind control is inactive. The dump confirms that mind control was inactive and the player was paused, but the native COM listener position and instantaneous playback coordinates were not independently recoverable from the managed snapshot. Do not infer a listener fault solely from these findings.
 
 Review separately whether detection should remain proximity-based while attacks obey terrain occlusion, with explicit maintainer approval of any resulting balance change. Establish intended door, diagonal/corner, bomb, and boss behaviour before choosing an occlusion policy. Independently assess accessible cues for clusters and opponents separated by walls, including NVDA and stereo listening tests, without reducing reinforcement quotas or replacing audio assets. No combat or positional audio changes are approved by this assessment.
+
+## Mine control centre hidden by an opponent
+
+**Status: Confirmed inherited defect, corrected and interactively accepted.**
+
+The paused game showed a living guard at (140,70). Grid held opponent marker 10 and BGrid retained control centre 18. The missile was nine squares away. The original 4.47 arrival check used only Grid, and the pre-fix executable reproduced the missed destruction in the native test.
+
+RemoteControlMissile now checks BGrid and the existing BlewUpMineControl flag. Explosion damage, flood boundaries, sound effects and radio playback are unchanged. The --minefield regression covers the approach, empty and occupied centres, overlapping guards, a temporary overlay, flooding and repeat prevention. Interactive acceptance passed.
+
+## Other mission tiles under temporary occupants
+
+**Status: Outstanding investigations. These are source-level risks with no confirmed gameplay failure from this audit.**
+
+- DetermineTile reads Grid for treasure, key and control panel arrivals. Check whether a guard can delay these interactions and whether leaving and returning recovers them. A separate panel action already reads BGrid.
+- RemoteControlMissile and GExplodeMissile use Grid for mine guard impact and removal. Test whether a covered mine guard can be reached and bypassed.
+- DetermineTile uses Grid for individual mine contact. Check whether temporary markers can suppress a mine under normal movement rules.
+- CanTeleportTo checks visible terrain. Review covered water, mines and mine guards separately with Stage 4B.1B.
+- Machine missile checks already consult both layers. No equivalent omission was found there.
+
+Verify reachable scenarios and intended mission rules before changing any of these checks.

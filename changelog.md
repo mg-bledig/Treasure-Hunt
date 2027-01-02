@@ -134,6 +134,11 @@ During acceptance testing the maintainer also reported increased guard activity 
 - The error dialog reports the original exception and tells the player where the log was saved or that neither destination was available.
 - Verified with native logging tests, gameplay and save/load regressions, and interactive NVDA checks of both notification outcomes.
 
+**Minefield control centre**
+
+- A guided missile now destroys the minefield when a guard or temporary marker covers the control centre. The existing explosion, flooding and radio sequence runs only once.
+- Interactive acceptance passed. Native regression tests covered an empty centre, one guard, overlapping guards, a temporary missile marker and repeat hits.
+
 ###### Gameplay balance
 
 - Reduced James Brutus from 7,000 to 3,500 starting HP in both encounters and the giant rat from 7,500 to 4,000 starting HP. This intentional balance change shortens the fights. Existing saves retain each boss's recorded health.

@@ -5036,7 +5036,8 @@ Label_02E2:
                         Else
                             Dim str As String
                             Dim flag As Boolean
-                            If (Me.Grid(Me.GX, Me.GY) = Me.MineControl) Then
+                            ' Temporary occupants can hide the control centre in Grid.
+                            If Not Me.BlewUpMineControl AndAlso Me.BGrid(Me.GX, Me.GY) = Me.MineControl Then
                                 Me.GExplodeMissile()
                                 Me.BlewUpMineControl = True
                                 Me.Grid(Me.GX, Me.GY) = Me.Water

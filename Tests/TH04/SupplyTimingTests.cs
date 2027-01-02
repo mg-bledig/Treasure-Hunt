@@ -58,7 +58,7 @@ internal sealed class SupplyTimingTests
     private static void Main(string[] args)
     {
         if (args.Length < 2 || args.Length > 3)
-            throw new ArgumentException("Usage: SupplyTimingTests.exe <game exe> <sounds directory> [--live|--collection|--occupancy|--defects|--save|--mind|--mind-live|--mind-save|--water-live|--water|--water-mechanics|--water-save|--water-new|--water-dialog|--water-overlay|--water-overlay-save]");
+            throw new ArgumentException("Usage: SupplyTimingTests.exe <game exe> <sounds directory> [--live|--collection|--occupancy|--defects|--save|--mind|--mind-live|--mind-save|--water-live|--water|--water-mechanics|--water-save|--water-new|--water-dialog|--water-overlay|--water-overlay-save|--minefield]");
 
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         using (var window = new Form())
@@ -66,6 +66,7 @@ internal sealed class SupplyTimingTests
             var test = new SupplyTimingTests(Path.GetFullPath(args[0]), Path.GetFullPath(args[1]), window.Handle);
             switch (args.Length == 3 ? args[2] : "")
             {
+                case "--minefield": test.Minefield(); break;
                 case "--live": test.LiveTimer(); break;
                 case "--collection": test.Collection(); break;
                 case "--occupancy": test.Occupancy(); break;
@@ -85,6 +86,49 @@ internal sealed class SupplyTimingTests
                 case "": test.Accelerated(); break;
                 default: throw new ArgumentException("Unknown test mode.");
             }
+        }
+    }
+
+    private void Minefield()
+    {
+        foreach (int occupants in new[] { 1, 0, 2, -1 })
+        {
+            var roster = NewRoster();
+            Put("MineX", 140); Put("MineY", 70); Put("BlewUpMineControl", false);
+            Put("px", 140); Put("py", 100); Put("short_1", 16);
+            Put("GX", 140); Put("GY", 79); Put("GFront", 180); Put("GSpeed", 0);
+            Put("IsDoingGMissile", true);
+            for (int y = 71; y <= 79; ++y) grid[140,y] = terrain[140,y] = 17;
+            grid[140,79] = 16;
+            grid[140,70] = terrain[140,70] = 18;
+            grid[5,70] = terrain[5,70] = 19;
+            grid[90,90] = terrain[90,90] = 9;
+            for (int i = 0; i < occupants; ++i)
+                Call("RefreshOpponent", Guard(roster, i + 2, 140, 70), true);
+            if (occupants == -1) grid[140,70] = 16; // Temporary missile marker.
+            Check(grid[140,70] == (occupants > 0 ? 10 : occupants == 0 ? 18 : 16)
+                && terrain[140,70] == 18, "Centre fixture");
+            for (int step = 1; step <= 8; ++step)
+            {
+                Call("RemoteControlMissile");
+                Check((bool)Read("IsDoingGMissile") && !(bool)Read("BlewUpMineControl")
+                    && (int)Read("GY") == 79 - step, "Premature destruction");
+            }
+            Call("RemoteControlMissile");
+            Check(!(bool)Read("IsDoingGMissile") && (bool)Read("BlewUpMineControl")
+                && grid[140,70] == 12 && terrain[140,70] == 12
+                && grid[140,79] == 12 && terrain[140,79] == 12
+                && grid[5,70] == 12 && terrain[5,70] == 12
+                && grid[90,90] == 9 && terrain[90,90] == 9, "Flood, fixture " + occupants);
+
+            // Even a stale centre and fresh missile must not restart the sequence.
+            grid[140,70] = terrain[140,70] = 18;
+            grid[5,70] = terrain[5,70] = 19;
+            Put("GY", 71); Put("IsDoingGMissile", true);
+            Call("RemoteControlMissile");
+            Check((bool)Read("IsDoingGMissile") && terrain[140,70] == 18 &&
+                terrain[5,70] == 19, "Repeated destruction");
+            Console.WriteLine("PASS centre " + (occupants < 0 ? "overlay" : "guards=" + occupants));
         }
     }
 
