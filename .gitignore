@@ -332,3 +332,16 @@ ASALocalRun/
 
 # Local History for Visual Studio
 .localhistory/
+
+# Generated Windows installers and private DirectX diagnostic archives
+/Installers/
+/Diagnostics/DirectX/*.zip
+
+# Local testing, diagnostic evidence, runtime dependencies and player data
+/TestBuilds/
+/Diagnostics/Minefield/
+/Dependencies/
+*.dmp
+*.mdmp
+*.ths
+cheats.txt
